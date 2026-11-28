@@ -139,6 +139,7 @@ docker-build-local: validate-version buildx-setup ## Build Docker image (local l
 	@echo '$(BLUE)Building Docker image for local use (amd64 only)...$(NC)'
 	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker buildx build \
 		--platform $(PLATFORM_DEV) --target production \
+		--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE) \
 		--build-arg BUILD_VERSION=$(VERSION) \
 		--build-arg BUILD_TIMESTAMP="$(BUILD_DATE)" \
 		--build-arg BUILD_COMMIT="$(BUILD_COMMIT)" \
@@ -159,6 +160,7 @@ build-local: ## Build for local architecture only (quick, no buildx)
 	@echo '$(BLUE)Building luxardolabs/$(PROJECT_NAME):local for local architecture...$(NC)'
 	@docker build \
 		--tag luxardolabs/$(PROJECT_NAME):local --target production \
+		--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE) \
 		--build-arg BUILD_VERSION=$(VERSION) \
 		--build-arg BUILD_TIMESTAMP="$(BUILD_DATE)" \
 		--build-arg BUILD_COMMIT="$(BUILD_COMMIT)" \

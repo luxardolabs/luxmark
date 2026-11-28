@@ -41,26 +41,98 @@ test('compose.yml publishes no host port: every edge reaches the container over 
   assert.doesNotMatch(compose, /^\s+ports:/m);
 });
 
-test('the healthcheck is the nginx runtime\'s one probe, aimed at /health (repo.compose_healthcheck_canonical)', () => {
-  // The fleet's static-web probe: busybox wget --spider on a dedicated route. Port 8080 is this image's.
-  assert.match(compose, /^\s+test: \["CMD", "wget", "-q", "--spider", "http:\/\/127\.0\.0\.1:8080\/health"\]\s*$/m);
+// The checks below read the live configuration only: comments are dropped first, so a block or a line
+// commented out never satisfies them. Each check is a predicate, run on the real file and on broken
+// copies of it, so a check that cannot fail is caught here too.
+
+const liveNginx = (conf) => conf.replace(/#[^\n]*/g, '');
+const liveYaml = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+
+// Every block under `services:` by name, read line by line: a service is a two-space-indented key,
+// its body every deeper line after it, and the section ends at the next top-level key.
+function composeServices(text) {
+  const lines = liveYaml(text).split('\n');
+  const start = lines.findIndex((l) => /^services:\s*$/.test(l));
+  const services = new Map();
+  if (start < 0) return services;
+  let current = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break;
+    const name = line.match(/^ {2}([^\s:#][^:#]*):\s*$/);
+    if (name) {
+      current = name[1];
+      services.set(current, '');
+    } else if (current && /^ {3,}\S/.test(line)) {
+      services.set(current, `${services.get(current)}${line}\n`);
+    }
+  }
+  return services;
+}
+
+function healthRouteOk(conf) {
+  const block = liveNginx(conf).match(/^\s*location = \/health \{([^}]*)\}/m);
+  if (!block) return false;
+  return /^\s*try_files \/index\.html =503;\s*$/m.test(block[1])
+    && /^\s*access_log off;\s*$/m.test(block[1])
+    && !/^\s*return\b/m.test(block[1]);
+}
+
+function healthcheckOk(text) {
+  const body = composeServices(text).get('luxmark') ?? '';
+  return /^ {6}test: \["CMD", "wget", "-q", "--spider", "http:\/\/127\.0\.0\.1:8080\/health"\]\s*$/m.test(body)
+    && !/^\s+disable:\s*true\s*$/m.test(body);
+}
+
+function logsCappedOk(text) {
+  const live = liveYaml(text);
+  if (!/^x-logging: &logging\n {2}driver: json-file\n {2}options:\n {4}max-size: "10m"\n {4}max-file: "5"\s*$/m.test(live)) return false;
+  const services = composeServices(text);
+  return services.size > 0 && [...services.values()].every((body) => /^ {4}logging: \*logging\s*$/m.test(body));
+}
+
+// A location that declares its own add_header drops every server-level one unless it also declares
+// `add_header_inherit merge;`, so a location adds headers only alongside that line.
+function locationsInheritHeadersOk(conf) {
+  const blocks = [...liveNginx(conf).matchAll(/^\s*location\b[^{]*\{([^}]*)\}/gm)];
+  return blocks.length > 0 && blocks.every((b) => !/^\s*add_header\s/m.test(b[1]) || /^\s*add_header_inherit merge;\s*$/m.test(b[1]));
+}
+
+test('the healthcheck is the nginx runtime\'s one probe, aimed at /health, and is not disabled', () => {
+  // The fleet's static-web probe (repo.compose_healthcheck_canonical). Port 8080 is this image's.
+  assert.equal(healthcheckOk(compose), true);
+  assert.equal(healthcheckOk(compose.replace('8080/health', '8080/')), false, 'probe aimed at /');
+  assert.equal(healthcheckOk(compose.replace('    healthcheck:\n', '    healthcheck:\n      disable: true\n')), false, 'healthcheck disabled');
+  assert.equal(healthcheckOk(compose.replace(/^( {6}test: \[)/m, '      # test: ["NONE"]\n      #$1')), false, 'probe commented out');
 });
 
-test('nginx answers /health with 200 on its own, without touching the SPA fallback', () => {
-  const block = nginxConf.match(/location = \/health \{([^}]*)\}/);
-  assert.ok(block, 'docker/nginx.conf has no exact `location = /health` block');
-  assert.match(block[1], /return 200/);
-  assert.match(block[1], /access_log off;/);
+test('nginx answers /health from the served app: 200 while index.html is there, 503 when it is not', () => {
+  // try_files reads the document root, so a container whose app files are missing reports unhealthy
+  // instead of answering 200 from config alone.
+  assert.equal(healthRouteOk(nginxConf), true);
+  const commentedOut = nginxConf.replace(/^( {4}location = \/health \{[\s\S]*?\n {4}\})/m, (all) => all.replace(/^/gm, '# '));
+  assert.notEqual(commentedOut, nginxConf);
+  assert.equal(healthRouteOk(commentedOut), false, 'block commented out');
+  assert.equal(healthRouteOk(nginxConf.replace('location = /health', 'location /health')), false, 'prefix match');
+  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', 'return 200 "ok\\n";')), false, 'answers from config alone');
+  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', '# try_files /index.html =503;\n        return 503;')), false, 'try_files only in a comment');
 });
 
 test('every compose service caps its json-file logs (repo.compose_logs_bounded)', () => {
   // Docker's default json-file driver never rotates without max-size, so an error storm fills the node's disk.
-  assert.match(compose, /^x-logging: &logging\n\s+driver: json-file\n\s+options:\n\s+max-size: "10m"\n\s+max-file: "5"\s*$/m);
-  const services = compose.split(/^services:\n/m)[1].split(/^\S/m)[0];
-  const names = [...services.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
-  assert.ok(names.length > 0, 'no services parsed');
-  for (const name of names) {
-    const body = services.split(new RegExp(`^ {2}${name}:\\s*$`, 'm'))[1].split(/^ {2}\S/m)[0];
-    assert.match(body, /^\s+logging: \*logging\s*$/m, `service ${name} does not use the shared logging block`);
-  }
+  assert.deepEqual([...composeServices(compose).keys()], ['luxmark']);
+  assert.equal(logsCappedOk(compose), true);
+  const withService = (svc) => compose.replace(/\nnetworks:\n/, `\n${svc}\nnetworks:\n`);
+  assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '')), false, 'logging removed');
+  assert.equal(logsCappedOk(withService('# Background worker\n  worker:\n    image: busybox:1.36\n')), false, 'service after a column-0 comment');
+  assert.equal(logsCappedOk(withService('  luxmark.worker:\n    image: busybox:1.36\n')), false, 'service name with a dot');
+  assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '    # logging: *logging\n')), false, 'logging commented out');
+});
+
+test('every nginx location keeps the server-level security headers', () => {
+  assert.equal(locationsInheritHeadersOk(nginxConf), true);
+  const withOwnHeader = nginxConf.replace('location = /health {', 'location = /health {\n        add_header Cache-Control "no-store";');
+  assert.equal(locationsInheritHeadersOk(withOwnHeader), false, 'a location with its own add_header');
+  assert.equal(locationsInheritHeadersOk(nginxConf.replace(/^(\s*)add_header_inherit merge;/m, '$1# add_header_inherit merge;')), false, 'merge commented out');
+  assert.doesNotMatch(liveNginx(nginxConf), /add_header\s+Content-Type\b/, 'Content-Type comes from the MIME type, never a second header');
+  assert.match(liveNginx(nginxConf), /^\s*add_header Content-Security-Policy /m, 'the server block sends the CSP');
 });
