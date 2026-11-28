@@ -5,7 +5,7 @@
 // reports unhealthy while serving fine. That happened in prod; nothing at runtime says why.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +67,18 @@ for (const [file, text] of [['docker/nginx.conf', nginxConf], ['docker/nginx-mai
     assert.equal(live(text), golden(name), `${file} changed: review the change, then update tests/golden/${name}`);
   });
 }
+
+// `docker compose` run without `-f` (the emitted dev deploy, `make test-compose`) also merges
+// compose.override.yml and reads docker-compose.yml, so a second compose file at the root would change
+// the deployed stack beside its golden. compose.yml is the only one.
+const extraComposeFiles = (names) => names.filter((n) => /^(docker-)?compose\b.*\.ya?ml$/i.test(n) && n !== 'compose.yml');
+
+test('compose.yml is the only compose file at the repo root', () => {
+  assert.deepEqual(extraComposeFiles(readdirSync(root)), []);
+  for (const name of ['compose.override.yml', 'compose.override.yaml', 'docker-compose.yml', 'docker-compose.override.yml', 'compose.dev.yml']) {
+    assert.deepEqual(extraComposeFiles(['compose.yml', name]), [name], `${name} goes unnoticed`);
+  }
+});
 
 test('the golden comparison fails on every shape a reviewer could miss', () => {
   const same = (a, b) => live(a) === live(b);

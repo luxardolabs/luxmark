@@ -1,7 +1,14 @@
+# Multi-stage build for minimal final image
 FROM nginx:1.31-alpine AS production
+
+# Provenance build args — the fleet-canonical names (repo.dockerfile_provenance_args). An image
+# whose revision cannot be traced to a commit is unauditable after the fact.
 ARG BUILD_VERSION=unknown
 ARG BUILD_COMMIT=unknown
 ARG BUILD_TIMESTAMP=unknown
+
+# OCI standard labels (repo.oci_image_labels) — version/created/revision are what `docker inspect`
+# and every scanner read. The app.* labels stay as a convenience for anything already keyed on them.
 LABEL org.opencontainers.image.title="luxmark" \
       org.opencontainers.image.description="Premium browser-based markdown editor with live preview" \
       org.opencontainers.image.version="${BUILD_VERSION}" \
@@ -12,30 +19,56 @@ LABEL org.opencontainers.image.title="luxmark" \
       maintainer="luxardolabs" \
       app.name="luxmark" \
       app.version="${BUILD_VERSION}"
+
+# Upgrade the base's OS packages: nginx:1.31-alpine lags Alpine's security fixes, and the release gate
+# (`luxaudit --image-archive`) refuses a candidate carrying a fixable HIGH/CRITICAL. The image block passes
+# today's UTC date as OS_UPGRADE_DATE, so this layer's cache key changes daily and the upgrade re-runs
+# (repo.os_packages_refreshed); without it the cached layer ships the packages it was first built with.
 ARG OS_UPGRADE_DATE
 RUN apk upgrade --no-cache
+
+# Add security headers and configurations
 RUN rm /etc/nginx/conf.d/default.conf
+
+# Copy nginx configurations
 COPY docker/nginx-main.conf /etc/nginx/nginx.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/
+
+# Copy static files
 COPY src/index.html /usr/share/nginx/html/
 COPY src/favicon.ico /usr/share/nginx/html/
 COPY src/css/ /usr/share/nginx/html/css/
 COPY src/js/ /usr/share/nginx/html/js/
 COPY src/images/ /usr/share/nginx/html/images/
 COPY src/welcome-to-luxmark.md /usr/share/nginx/html/
+
+# Create version file with build information
 RUN echo "{ \
   \"app\": \"luxmark\", \
   \"version\": \"${BUILD_VERSION}\", \
   \"buildTimestamp\": \"${BUILD_TIMESTAMP}\", \
   \"commit\": \"${BUILD_COMMIT}\" \
 }" > /usr/share/nginx/html/version.json
+
+# Set environment variables for runtime
 ENV APP_VERSION=${BUILD_VERSION} \
     APP_COMMIT=${BUILD_COMMIT} \
     APP_BUILD_TIMESTAMP=${BUILD_TIMESTAMP}
+
+# The served files stay root-owned and world-readable, so code running as nginx cannot rewrite the
+# app; nginx owns only the paths it writes (cache, logs, pid).
 RUN mkdir -p /var/cache/nginx /var/log/nginx /var/run && \
     chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/run && \
     chmod -R a+rX,go-w /usr/share/nginx/html
+
+# Run as non-root user
 USER nginx
+
 EXPOSE 8080
+
 CMD ["nginx", "-g", "daemon off;"]
+
+# The suite's image (`make test-build`, from the image block): the production layers unchanged. The
+# tests run in node:24 against the source, so the image adds nothing. Local builds pass
+# `--target production`, so this stage never becomes what they build.
 FROM production AS test

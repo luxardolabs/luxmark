@@ -6,7 +6,9 @@
 // the date part of that layer's cache key.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -22,29 +24,47 @@ test('ARG OS_UPGRADE_DATE sits directly above the apk upgrade RUN', () => {
   assert.equal(lines[i - 1].trim(), 'ARG OS_UPGRADE_DATE');
 });
 
-// Exact text, nothing parsed (as in compose.test.js): tests/golden/Dockerfile.live holds every line of
-// the Dockerfile that is not blank or a whole-line comment, and tests/golden/makefile-local-builds.mk
-// holds the two hand-written local build targets verbatim, each passing OS_UPGRADE_DATE. The image
-// block's builds are emitted and judged by repo.emitted_assets_current. Changing either on purpose
-// means changing its golden in the same commit.
+// The Dockerfile is held to exact text, comments included: tests/golden/Dockerfile is a verbatim copy.
+// Comments stay in because a leading `# syntax=`, `# escape=` or `# check=` line is a parser directive
+// that changes how the image builds. Changing the Dockerfile on purpose means copying it over its
+// golden in the same commit.
 
-const live = (text) => text.split('\n').filter((l) => !/^\s*(#.*)?$/.test(l)).join('\n');
-const golden = (name) => readFileSync(join(root, 'tests/golden', name), 'utf8');
-
-test('the Dockerfile matches its reviewed golden, line for line', () => {
-  assert.equal(live(dockerfile), golden('Dockerfile.live').replace(/\n$/, ''), 'Dockerfile changed: review it, then update tests/golden/Dockerfile.live');
+test('the Dockerfile matches its reviewed golden, byte for byte', () => {
+  const golden = readFileSync(join(root, 'tests/golden/Dockerfile'), 'utf8');
+  assert.equal(dockerfile, golden, 'Dockerfile changed: review it, then copy it to tests/golden/Dockerfile');
+  assert.notEqual(`# syntax=docker/dockerfile:1\n${dockerfile}`, golden, 'a parser directive passes');
 });
 
-test('the hand-written local builds match their reviewed golden and are each defined once', () => {
-  const builds = golden('makefile-local-builds.mk');
-  assert.match(builds, /--build-arg OS_UPGRADE_DATE=\$\(OS_UPGRADE_DATE\)/);
-  assert.ok(makefile.includes(builds), 'docker-build-local or build-local changed: review it, then update tests/golden/makefile-local-builds.mk');
-  for (const target of ['docker-build-local', 'build-local']) {
-    assert.equal(makefile.split('\n').filter((l) => l.startsWith(`${target}:`)).length, 1, `${target} is defined more than once`);
-  }
-  assert.match(makefile, /^OS_UPGRADE_DATE \?= \$\(shell date -u \+%Y-%m-%d\)$/m);
-  const dropped = makefile.replace('\t\t--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE) \\\n', '');
-  assert.notEqual(dropped, makefile);
-  assert.equal(dropped.includes(builds), false, 'a local build without the arg passes');
-});
+// The local builds are judged by what make actually runs: `make -n <target>` must pass today's UTC
+// date (the emitted `OS_UPGRADE_DATE ?=` default). However a makefile sets the variable (`:=`
+// anywhere, `override`, a target-specific or pattern rule), a frozen date shows here.
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// `make -n <target>` in the repo, with a clean environment. `extra` is a makefile line applied with
+// --eval, which make reads as makefile text: the mutants below set the variable the ways a committed
+// makefile line could.
+function dryRunDates(target, extra) {
+  const args = ['-n', '--no-print-directory', ...(extra ? [`--eval=${extra}`] : []), target];
+  const run = spawnSync('make', args, { cwd: root, env: { PATH: process.env.PATH, HOME: tmpdir() }, encoding: 'utf8' });
+  return [...(run.stdout ?? '').matchAll(/--build-arg OS_UPGRADE_DATE=(\S+)/g)].map((m) => m[1].replace(/^'|'$/g, ''));
+}
+
+for (const target of ['build-local', 'docker-build-local']) {
+  test(`make ${target} passes today's date as OS_UPGRADE_DATE`, () => {
+    const before = today();
+    const dates = dryRunDates(target);
+    const after = today();
+    assert.equal(dates.length, 1, `make -n ${target} ran no build passing OS_UPGRADE_DATE`);
+    assert.ok([before, after].includes(dates[0]), `make -n ${target} passes OS_UPGRADE_DATE=${dates[0]}`);
+    const frozen = {
+      'a := anywhere': 'OS_UPGRADE_DATE := 2026-01-01',
+      'a target-specific value on a shared rule': 'docker-build-local build-local: OS_UPGRADE_DATE := 2026-01-01',
+      'a pattern-specific value': '%-local: OS_UPGRADE_DATE = 2026-01-01',
+    };
+    for (const [how, line] of Object.entries(frozen)) {
+      assert.deepEqual(dryRunDates(target, line), ['2026-01-01'], `${how}: the dry run did not see the frozen date`);
+    }
+  });
+}
 
