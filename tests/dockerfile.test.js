@@ -22,16 +22,17 @@ test('ARG OS_UPGRADE_DATE sits directly above the apk upgrade RUN', () => {
   assert.equal(lines[i - 1].trim(), 'ARG OS_UPGRADE_DATE');
 });
 
-// Every recipe command that runs `docker build` or `docker buildx build`, joined across its
-// backslash-continued lines, as `Makefile:<line>` and its text.
+// Every recipe command that builds a stage of this repo's Dockerfile (`docker build` or `docker buildx
+// build` with a `--target`), joined across its backslash-continued lines, as `Makefile:<line>` and its
+// text. A build with no --target (the gitleaks context scan) builds a scratch Dockerfile, not the app.
 function buildCommands(text) {
   const lines = text.split('\n');
   const commands = [];
   lines.forEach((line, i) => {
-    if (!/^\t[@-]*(\S+=\S+ )*docker (buildx )?build\b/.test(line)) return;
+    if (!/^\t.*\bdocker (buildx )?build\b/.test(line)) return;
     let command = line;
     for (let j = i; command.endsWith('\\') && j + 1 < lines.length; j += 1) command += `\n${lines[j + 1]}`;
-    commands.push({ at: `Makefile:${i + 1}`, command });
+    if (/--target\b/.test(command)) commands.push({ at: `Makefile:${i + 1}`, command });
   });
   return commands;
 }
@@ -45,4 +46,7 @@ test('every docker build the Makefile runs passes OS_UPGRADE_DATE', () => {
   const dropped = makefile.replace(/^\t+--build-arg OS_UPGRADE_DATE=\$\(OS_UPGRADE_DATE\) \\\n/m, '');
   assert.notEqual(dropped, makefile, 'no hand-written build passes the arg to drop');
   assert.equal(missingDate(dropped).length, 1, 'a build without the arg goes unnoticed');
+  const added = (recipe) => missingDate(`${makefile}\nx:\n\t${recipe}\n`).length;
+  assert.equal(added('@set -f; docker build --target production .'), 1, 'a build after `set -f;`');
+  assert.equal(added('cd docker && docker buildx build --target production .'), 1, 'a build after `cd … &&`');
 });

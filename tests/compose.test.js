@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const compose = readFileSync(join(root, 'compose.yml'), 'utf8');
 const nginxConf = readFileSync(join(root, 'docker/nginx.conf'), 'utf8');
+const nginxMain = readFileSync(join(root, 'docker/nginx-main.conf'), 'utf8');
 
 test('compose healthcheck targets 127.0.0.1, not localhost', () => {
   const line = compose.split('\n').find((l) => /^\s*test:\s*\[/.test(l));
@@ -58,7 +59,8 @@ function composeServices(text) {
   let current = null;
   for (const line of lines.slice(start + 1)) {
     if (/^\S/.test(line)) break;
-    const name = line.match(/^ {2}([^\s:#][^:#]*):\s*$/);
+    // A key with nothing after it but an anchor (`&worker`) or a comment opens a service.
+    const name = line.match(/^ {2}([^\s:#][^:#]*):(?:\s+&\S+)?\s*(?:#.*)?$/);
     if (name) {
       current = name[1];
       services.set(current, '');
@@ -69,12 +71,30 @@ function composeServices(text) {
   return services;
 }
 
+// Every `location <match> { … }` in the live config as {match, body}, the body read by brace depth so
+// a nested block (`types { }`, `limit_except GET { }`) never ends it early.
+function nginxLocations(conf) {
+  const live = liveNginx(conf);
+  const locations = [];
+  for (const m of live.matchAll(/^\s*location\s+([^{]*?)\s*\{/gm)) {
+    let depth = 1;
+    let i = m.index + m[0].length;
+    const start = i;
+    for (; i < live.length && depth > 0; i += 1) {
+      if (live[i] === '{') depth += 1;
+      else if (live[i] === '}') depth -= 1;
+    }
+    locations.push({ match: m[1], body: live.slice(start, i - 1) });
+  }
+  return locations;
+}
+
 function healthRouteOk(conf) {
-  const block = liveNginx(conf).match(/^\s*location = \/health \{([^}]*)\}/m);
-  if (!block) return false;
-  return /^\s*try_files \/index\.html =503;\s*$/m.test(block[1])
-    && /^\s*access_log off;\s*$/m.test(block[1])
-    && !/^\s*return\b/m.test(block[1]);
+  const health = nginxLocations(conf).find((l) => l.match === '= /health');
+  if (!health) return false;
+  return /^\s*try_files \/index\.html =503;\s*$/m.test(health.body)
+    && /^\s*access_log off;\s*$/m.test(health.body)
+    && !/^\s*return\b/m.test(health.body);
 }
 
 function healthcheckOk(text) {
@@ -93,9 +113,23 @@ function logsCappedOk(text) {
 // A location that declares its own add_header drops every server-level one unless it also declares
 // `add_header_inherit merge;`, so a location adds headers only alongside that line.
 function locationsInheritHeadersOk(conf) {
-  const blocks = [...liveNginx(conf).matchAll(/^\s*location\b[^{]*\{([^}]*)\}/gm)];
-  return blocks.length > 0 && blocks.every((b) => !/^\s*add_header\s/m.test(b[1]) || /^\s*add_header_inherit merge;\s*$/m.test(b[1]));
+  const locations = nginxLocations(conf);
+  return locations.length > 0 && locations.every(({ body }) => !/^\s*add_header\s/m.test(body) || /^\s*add_header_inherit merge;\s*$/m.test(body));
 }
+
+test('nginx writes its logs to the container\'s stdout and stderr, where the capped json-file driver holds them', () => {
+  // A log file under /tmp lands in the tmpfs, outside the log cap and inside the container's memory.
+  const live = liveNginx(nginxMain);
+  const logsOk = (text) => {
+    const l = liveNginx(text);
+    return /^\s*error_log \/dev\/stderr\b[^;]*;/m.test(l) && /^\s*access_log \/dev\/stdout\b[^;]*;/m.test(l)
+      && ![...l.matchAll(/^\s*(?:access_log|error_log)\s+(\S+)/gm)].some((m) => !['/dev/stdout', '/dev/stderr', 'off;'].includes(m[1]));
+  };
+  assert.ok(live.length > 0);
+  assert.equal(logsOk(nginxMain), true);
+  assert.equal(logsOk(nginxMain.replace('access_log /dev/stdout', 'access_log /tmp/access.log')), false, 'access log to a file');
+  assert.equal(logsOk(nginxMain.replace(/^(\s*)error_log \/dev\/stderr/m, '$1error_log /tmp/error.log')), false, 'error log to a file');
+});
 
 test('the healthcheck is the nginx runtime\'s one probe, aimed at /health, and is not disabled', () => {
   // The fleet's static-web probe (repo.compose_healthcheck_canonical). Port 8080 is this image's.
@@ -125,6 +159,8 @@ test('every compose service caps its json-file logs (repo.compose_logs_bounded)'
   assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '')), false, 'logging removed');
   assert.equal(logsCappedOk(withService('# Background worker\n  worker:\n    image: busybox:1.36\n')), false, 'service after a column-0 comment');
   assert.equal(logsCappedOk(withService('  luxmark.worker:\n    image: busybox:1.36\n')), false, 'service name with a dot');
+  assert.equal(logsCappedOk(withService('  worker:  # background jobs\n    image: busybox:1.36\n')), false, 'service key with an inline comment');
+  assert.equal(logsCappedOk(withService('  worker: &worker\n    image: busybox:1.36\n')), false, 'service key with an anchor');
   assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '    # logging: *logging\n')), false, 'logging commented out');
 });
 
@@ -133,6 +169,10 @@ test('every nginx location keeps the server-level security headers', () => {
   const withOwnHeader = nginxConf.replace('location = /health {', 'location = /health {\n        add_header Cache-Control "no-store";');
   assert.equal(locationsInheritHeadersOk(withOwnHeader), false, 'a location with its own add_header');
   assert.equal(locationsInheritHeadersOk(nginxConf.replace(/^(\s*)add_header_inherit merge;/m, '$1# add_header_inherit merge;')), false, 'merge commented out');
+  const afterNested = nginxConf.replace(/^(\s*)charset utf-8;\n(\s*\}\s*\n\s*# Liveness)/m, '$1charset utf-8;\n$1add_header Cache-Control "no-cache";\n$2');
+  assert.notEqual(afterNested, nginxConf, 'no .md location to add a header to');
+  assert.equal(locationsInheritHeadersOk(afterNested), false, 'add_header after a nested types { } block');
+  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', 'try_files /index.html =503;\n        limit_except GET { deny all; }\n        return 200;')), false, 'return after a nested block');
   assert.doesNotMatch(liveNginx(nginxConf), /add_header\s+Content-Type\b/, 'Content-Type comes from the MIME type, never a second header');
   assert.match(liveNginx(nginxConf), /^\s*add_header Content-Security-Policy /m, 'the server block sends the CSP');
 });
