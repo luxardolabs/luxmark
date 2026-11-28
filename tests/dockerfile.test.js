@@ -44,11 +44,25 @@ const today = () => new Date().toISOString().slice(0, 10);
 // `make -n <target>` in the repo, with a clean environment. `extra` is a makefile line applied with
 // --eval, which make reads as makefile text: the mutants below set the variable the ways a committed
 // makefile line could.
+// Every value the dry run gives OS_UPGRADE_DATE, however the argument is spelled (`--build-arg K=V`,
+// `--build-arg=K=V`, quoted): docker takes the last of repeated build args, so the check requires
+// exactly one.
+const datesIn = (output) => [...output.matchAll(/OS_UPGRADE_DATE=([^\s"'\\]*)/g)].map((m) => m[1]);
+
 function dryRunDates(target, extra) {
   const args = ['-n', '--no-print-directory', ...(extra ? [`--eval=${extra}`] : []), target];
   const run = spawnSync('make', args, { cwd: root, env: { PATH: process.env.PATH, HOME: tmpdir() }, encoding: 'utf8' });
-  return [...(run.stdout ?? '').matchAll(/--build-arg OS_UPGRADE_DATE=(\S+)/g)].map((m) => m[1].replace(/^'|'$/g, ''));
+  return datesIn(run.stdout ?? '');
 }
+
+test('every spelling of a build arg for OS_UPGRADE_DATE is counted', () => {
+  const ok = '\t--build-arg OS_UPGRADE_DATE=2026-11-28 \\\n';
+  assert.deepEqual(datesIn(ok), ['2026-11-28']);
+  assert.deepEqual(datesIn(`${ok}\t--build-arg=OS_UPGRADE_DATE=2026-01-01 \\\n`), ['2026-11-28', '2026-01-01']);
+  assert.deepEqual(datesIn(`${ok}\t--build-arg "OS_UPGRADE_DATE=2026-01-01" \\\n`), ['2026-11-28', '2026-01-01']);
+  assert.deepEqual(datesIn(`${ok}\t--build-arg 'OS_UPGRADE_DATE=2026-01-01' \\\n`), ['2026-11-28', '2026-01-01']);
+  assert.deepEqual(datesIn('\t--build-arg "OS_UPGRADE_DATE=2026-11-28" \\\n'), ['2026-11-28']);
+});
 
 for (const target of ['build-local', 'docker-build-local']) {
   test(`make ${target} passes today's date as OS_UPGRADE_DATE`, () => {
