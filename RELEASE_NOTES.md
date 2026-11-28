@@ -6,9 +6,13 @@ Writing guide: [`src/release_notes/writing-guide.md`](src/release_notes/writing-
 
 ## Current
 
-- **[2026.11.0](src/release_notes/2026.11.0.md)** — the latest security patches for the server behind your editor, and editor files the server can no longer change.
+- **[2026.11.2](src/release_notes/2026.11.2.md)** — seven security fixes for the server behind your editor, and compose logs that cannot fill your disk.
 
 ## Earlier
+
+- **[2026.11.1](src/release_notes/2026.11.1.md)** — three security fixes for the server behind your editor, and a compose setup that sits behind your reverse proxy.
+
+- **[2026.11.0](src/release_notes/2026.11.0.md)** — the latest security patches for the server behind your editor, and editor files the server can no longer change.
 
 - **[2026.10.0](src/release_notes/2026.10.0.md)** — stronger protection against injected scripts, and a patched, security-checked image.
 

@@ -6,9 +6,13 @@ Writing guide: [`src/change_logs/writing-guide.md`](src/change_logs/writing-guid
 
 ## Current
 
-- **[2026.11.0](src/change_logs/2026.11.0.md)** — replaces the vulnerable 2026.10.0 image (8 HIGH/CRITICAL OS CVEs); the runtime user cannot write the served app; secrets are kept out of the build context at any depth; releases and deploys go through the emitted fleet blocks (`make release`, `make prod-deploy`).
+- **[2026.11.2](src/change_logs/2026.11.2.md)** — replaces the 2026.11.1 image (7 HIGH libxml2 CVEs); guards to luxarch 0.377.6; the OS layer rebuilds daily; the fleet nginx `/health` healthcheck; capped compose logs.
 
 ## Earlier (CalVer)
+
+- **[2026.11.1](src/change_logs/2026.11.1.md)** — replaces the 2026.11.0 image (3 HIGH libxslt CVEs); a dev stack on the dev host; compose.yml publishes no host port; the GitHub Release names exactly what was published.
+
+- **[2026.11.0](src/change_logs/2026.11.0.md)** — replaces the vulnerable 2026.10.0 image (8 HIGH/CRITICAL OS CVEs); the runtime user cannot write the served app; secrets are kept out of the build context at any depth; releases and deploys go through the emitted fleet blocks (`make release`, `make prod-deploy`).
 
 - **[2026.10.0](src/change_logs/2026.10.0.md)** — CSP drops script `unsafe-inline`/`unsafe-eval`; base image patched (10 HIGH CVEs); releases scanned on every platform before publishing.
 
