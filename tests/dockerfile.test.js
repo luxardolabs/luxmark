@@ -22,31 +22,29 @@ test('ARG OS_UPGRADE_DATE sits directly above the apk upgrade RUN', () => {
   assert.equal(lines[i - 1].trim(), 'ARG OS_UPGRADE_DATE');
 });
 
-// Every recipe command that builds a stage of this repo's Dockerfile (`docker build` or `docker buildx
-// build` with a `--target`), joined across its backslash-continued lines, as `Makefile:<line>` and its
-// text. A build with no --target (the gitleaks context scan) builds a scratch Dockerfile, not the app.
-function buildCommands(text) {
-  const lines = text.split('\n');
-  const commands = [];
-  lines.forEach((line, i) => {
-    if (!/^\t.*\bdocker (buildx )?build\b/.test(line)) return;
-    let command = line;
-    for (let j = i; command.endsWith('\\') && j + 1 < lines.length; j += 1) command += `\n${lines[j + 1]}`;
-    if (/--target\b/.test(command)) commands.push({ at: `Makefile:${i + 1}`, command });
-  });
-  return commands;
-}
+// Exact text, nothing parsed (as in compose.test.js): tests/golden/Dockerfile.live holds every line of
+// the Dockerfile that is not blank or a whole-line comment, and tests/golden/makefile-local-builds.mk
+// holds the two hand-written local build targets verbatim, each passing OS_UPGRADE_DATE. The image
+// block's builds are emitted and judged by repo.emitted_assets_current. Changing either on purpose
+// means changing its golden in the same commit.
 
-const missingDate = (text) => buildCommands(text).filter((c) => !/OS_UPGRADE_DATE=\$\(OS_UPGRADE_DATE\)/.test(c.command)).map((c) => c.at);
+const live = (text) => text.split('\n').filter((l) => !/^\s*(#.*)?$/.test(l)).join('\n');
+const golden = (name) => readFileSync(join(root, 'tests/golden', name), 'utf8');
 
-test('every docker build the Makefile runs passes OS_UPGRADE_DATE', () => {
-  assert.match(makefile, /^OS_UPGRADE_DATE \?= \$\(shell date -u \+%Y-%m-%d\)$/m);
-  assert.ok(buildCommands(makefile).length >= 3, 'no build commands found');
-  assert.deepEqual(missingDate(makefile), []);
-  const dropped = makefile.replace(/^\t+--build-arg OS_UPGRADE_DATE=\$\(OS_UPGRADE_DATE\) \\\n/m, '');
-  assert.notEqual(dropped, makefile, 'no hand-written build passes the arg to drop');
-  assert.equal(missingDate(dropped).length, 1, 'a build without the arg goes unnoticed');
-  const added = (recipe) => missingDate(`${makefile}\nx:\n\t${recipe}\n`).length;
-  assert.equal(added('@set -f; docker build --target production .'), 1, 'a build after `set -f;`');
-  assert.equal(added('cd docker && docker buildx build --target production .'), 1, 'a build after `cd … &&`');
+test('the Dockerfile matches its reviewed golden, line for line', () => {
+  assert.equal(live(dockerfile), golden('Dockerfile.live').replace(/\n$/, ''), 'Dockerfile changed: review it, then update tests/golden/Dockerfile.live');
 });
+
+test('the hand-written local builds match their reviewed golden and are each defined once', () => {
+  const builds = golden('makefile-local-builds.mk');
+  assert.match(builds, /--build-arg OS_UPGRADE_DATE=\$\(OS_UPGRADE_DATE\)/);
+  assert.ok(makefile.includes(builds), 'docker-build-local or build-local changed: review it, then update tests/golden/makefile-local-builds.mk');
+  for (const target of ['docker-build-local', 'build-local']) {
+    assert.equal(makefile.split('\n').filter((l) => l.startsWith(`${target}:`)).length, 1, `${target} is defined more than once`);
+  }
+  assert.match(makefile, /^OS_UPGRADE_DATE \?= \$\(shell date -u \+%Y-%m-%d\)$/m);
+  const dropped = makefile.replace('\t\t--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE) \\\n', '');
+  assert.notEqual(dropped, makefile);
+  assert.equal(dropped.includes(builds), false, 'a local build without the arg passes');
+});
+

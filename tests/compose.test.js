@@ -42,137 +42,48 @@ test('compose.yml publishes no host port: every edge reaches the container over 
   assert.doesNotMatch(compose, /^\s+ports:/m);
 });
 
-// The checks below read the live configuration only: comments are dropped first, so a block or a line
-// commented out never satisfies them. Each check is a predicate, run on the real file and on broken
-// copies of it, so a check that cannot fail is caught here too.
+// The served and deployed configuration is held to exact text: tests/golden/<file>.live holds every
+// line of the file that is not blank or a whole-line comment, in order, byte for byte. Nothing is
+// parsed, so no shape of config can satisfy the test while differing from what was reviewed; a line
+// commented out, added, moved or reworded fails it. Changing the configuration on purpose means
+// changing its golden in the same commit.
+//
+// What the goldens hold, and why each line matters:
+// - nginx.conf: the six security headers at server level, inherited by every location (a location's
+//   own add_header drops them unless it also declares `add_header_inherit merge;`); `.md` typed
+//   through `types`/`default_type` (one Content-Type); `/health` reading index.html (`=503` when the
+//   app files are missing), unlogged; `/version.json` uncached.
+// - nginx-main.conf: logs to /dev/stdout and /dev/stderr, where compose's capped json-file driver
+//   holds them (a file under /tmp sits in the tmpfs, inside the memory limit and outside the cap).
+// - compose.yml: the fleet nginx healthcheck on /health (repo.compose_healthcheck_canonical) and the
+//   shared capped `x-logging` block on the service (repo.compose_logs_bounded).
 
-const liveNginx = (conf) => conf.replace(/#[^\n]*/g, '');
-const liveYaml = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+const live = (text) => text.split('\n').filter((l) => !/^\s*(#.*)?$/.test(l)).join('\n');
+const golden = (name) => readFileSync(join(root, 'tests/golden', name), 'utf8').replace(/\n$/, '');
 
-// Every block under `services:` by name, read line by line: a service is a two-space-indented key,
-// its body every deeper line after it, and the section ends at the next top-level key.
-function composeServices(text) {
-  const lines = liveYaml(text).split('\n');
-  const start = lines.findIndex((l) => /^services:\s*$/.test(l));
-  const services = new Map();
-  if (start < 0) return services;
-  let current = null;
-  for (const line of lines.slice(start + 1)) {
-    if (/^\S/.test(line)) break;
-    // A key with nothing after it but an anchor (`&worker`) or a comment opens a service.
-    const name = line.match(/^ {2}([^\s:#][^:#]*):(?:\s+&\S+)?\s*(?:#.*)?$/);
-    if (name) {
-      current = name[1];
-      services.set(current, '');
-    } else if (current && /^ {3,}\S/.test(line)) {
-      services.set(current, `${services.get(current)}${line}\n`);
-    }
-  }
-  return services;
+for (const [file, text] of [['docker/nginx.conf', nginxConf], ['docker/nginx-main.conf', nginxMain], ['compose.yml', compose]]) {
+  test(`${file} matches its reviewed golden, line for line`, () => {
+    const name = `${file.split('/').pop()}.live`;
+    assert.equal(live(text), golden(name), `${file} changed: review the change, then update tests/golden/${name}`);
+  });
 }
 
-// Every `location <match> { … }` in the live config as {match, body}, the body read by brace depth so
-// a nested block (`types { }`, `limit_except GET { }`) never ends it early.
-function nginxLocations(conf) {
-  const live = liveNginx(conf);
-  const locations = [];
-  for (const m of live.matchAll(/^\s*location\s+([^{]*?)\s*\{/gm)) {
-    let depth = 1;
-    let i = m.index + m[0].length;
-    const start = i;
-    for (; i < live.length && depth > 0; i += 1) {
-      if (live[i] === '{') depth += 1;
-      else if (live[i] === '}') depth -= 1;
-    }
-    locations.push({ match: m[1], body: live.slice(start, i - 1) });
-  }
-  return locations;
-}
-
-function healthRouteOk(conf) {
-  const health = nginxLocations(conf).find((l) => l.match === '= /health');
-  if (!health) return false;
-  return /^\s*try_files \/index\.html =503;\s*$/m.test(health.body)
-    && /^\s*access_log off;\s*$/m.test(health.body)
-    && !/^\s*return\b/m.test(health.body);
-}
-
-function healthcheckOk(text) {
-  const body = composeServices(text).get('luxmark') ?? '';
-  return /^ {6}test: \["CMD", "wget", "-q", "--spider", "http:\/\/127\.0\.0\.1:8080\/health"\]\s*$/m.test(body)
-    && !/^\s+disable:\s*true\s*$/m.test(body);
-}
-
-function logsCappedOk(text) {
-  const live = liveYaml(text);
-  if (!/^x-logging: &logging\n {2}driver: json-file\n {2}options:\n {4}max-size: "10m"\n {4}max-file: "5"\s*$/m.test(live)) return false;
-  const services = composeServices(text);
-  return services.size > 0 && [...services.values()].every((body) => /^ {4}logging: \*logging\s*$/m.test(body));
-}
-
-// A location that declares its own add_header drops every server-level one unless it also declares
-// `add_header_inherit merge;`, so a location adds headers only alongside that line.
-function locationsInheritHeadersOk(conf) {
-  const locations = nginxLocations(conf);
-  return locations.length > 0 && locations.every(({ body }) => !/^\s*add_header\s/m.test(body) || /^\s*add_header_inherit merge;\s*$/m.test(body));
-}
-
-test('nginx writes its logs to the container\'s stdout and stderr, where the capped json-file driver holds them', () => {
-  // A log file under /tmp lands in the tmpfs, outside the log cap and inside the container's memory.
-  const live = liveNginx(nginxMain);
-  const logsOk = (text) => {
-    const l = liveNginx(text);
-    return /^\s*error_log \/dev\/stderr\b[^;]*;/m.test(l) && /^\s*access_log \/dev\/stdout\b[^;]*;/m.test(l)
-      && ![...l.matchAll(/^\s*(?:access_log|error_log)\s+(\S+)/gm)].some((m) => !['/dev/stdout', '/dev/stderr', 'off;'].includes(m[1]));
+test('the golden comparison fails on every shape a reviewer could miss', () => {
+  const same = (a, b) => live(a) === live(b);
+  assert.equal(same(nginxConf, nginxConf), true);
+  const breaks = {
+    'directive commented out': nginxConf.replace(/^(\s*)try_files \/index\.html =503;/m, '$1# try_files /index.html =503;'),
+    'directive added on the same line': nginxConf.replace('charset utf-8;\n    }', 'charset utf-8; add_header Cache-Control "no-cache";\n    }'),
+    'quoted regex location added': nginxConf.replace('    location / {', '    location ~* "^/js/.+\\.[0-9a-f]{8}\\.js$" { add_header Cache-Control "immutable"; }\n    location / {'),
+    'log file added in the site config': nginxConf.replace('    gzip on;', '    access_log /tmp/access.log;\n    gzip on;'),
+    'indentation changed': compose.replace('    logging: *logging', '      logging: *logging'),
+    'trailing whitespace': nginxConf.replace('listen 8080;', 'listen 8080; '),
   };
-  assert.ok(live.length > 0);
-  assert.equal(logsOk(nginxMain), true);
-  assert.equal(logsOk(nginxMain.replace('access_log /dev/stdout', 'access_log /tmp/access.log')), false, 'access log to a file');
-  assert.equal(logsOk(nginxMain.replace(/^(\s*)error_log \/dev\/stderr/m, '$1error_log /tmp/error.log')), false, 'error log to a file');
+  for (const [what, broken] of Object.entries(breaks)) {
+    const original = what === 'indentation changed' ? compose : nginxConf;
+    assert.notEqual(broken, original, `${what}: mutation did not apply`);
+    assert.equal(same(original, broken), false, `${what} passes the golden comparison`);
+  }
+  assert.equal(same(nginxConf, nginxConf.replace('    # Version endpoint', '    # Version endpoint, reworded')), true, 'a comment edit is not a config change');
 });
 
-test('the healthcheck is the nginx runtime\'s one probe, aimed at /health, and is not disabled', () => {
-  // The fleet's static-web probe (repo.compose_healthcheck_canonical). Port 8080 is this image's.
-  assert.equal(healthcheckOk(compose), true);
-  assert.equal(healthcheckOk(compose.replace('8080/health', '8080/')), false, 'probe aimed at /');
-  assert.equal(healthcheckOk(compose.replace('    healthcheck:\n', '    healthcheck:\n      disable: true\n')), false, 'healthcheck disabled');
-  assert.equal(healthcheckOk(compose.replace(/^( {6}test: \[)/m, '      # test: ["NONE"]\n      #$1')), false, 'probe commented out');
-});
-
-test('nginx answers /health from the served app: 200 while index.html is there, 503 when it is not', () => {
-  // try_files reads the document root, so a container whose app files are missing reports unhealthy
-  // instead of answering 200 from config alone.
-  assert.equal(healthRouteOk(nginxConf), true);
-  const commentedOut = nginxConf.replace(/^( {4}location = \/health \{[\s\S]*?\n {4}\})/m, (all) => all.replace(/^/gm, '# '));
-  assert.notEqual(commentedOut, nginxConf);
-  assert.equal(healthRouteOk(commentedOut), false, 'block commented out');
-  assert.equal(healthRouteOk(nginxConf.replace('location = /health', 'location /health')), false, 'prefix match');
-  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', 'return 200 "ok\\n";')), false, 'answers from config alone');
-  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', '# try_files /index.html =503;\n        return 503;')), false, 'try_files only in a comment');
-});
-
-test('every compose service caps its json-file logs (repo.compose_logs_bounded)', () => {
-  // Docker's default json-file driver never rotates without max-size, so an error storm fills the node's disk.
-  assert.deepEqual([...composeServices(compose).keys()], ['luxmark']);
-  assert.equal(logsCappedOk(compose), true);
-  const withService = (svc) => compose.replace(/\nnetworks:\n/, `\n${svc}\nnetworks:\n`);
-  assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '')), false, 'logging removed');
-  assert.equal(logsCappedOk(withService('# Background worker\n  worker:\n    image: busybox:1.36\n')), false, 'service after a column-0 comment');
-  assert.equal(logsCappedOk(withService('  luxmark.worker:\n    image: busybox:1.36\n')), false, 'service name with a dot');
-  assert.equal(logsCappedOk(withService('  worker:  # background jobs\n    image: busybox:1.36\n')), false, 'service key with an inline comment');
-  assert.equal(logsCappedOk(withService('  worker: &worker\n    image: busybox:1.36\n')), false, 'service key with an anchor');
-  assert.equal(logsCappedOk(compose.replace('    logging: *logging\n', '    # logging: *logging\n')), false, 'logging commented out');
-});
-
-test('every nginx location keeps the server-level security headers', () => {
-  assert.equal(locationsInheritHeadersOk(nginxConf), true);
-  const withOwnHeader = nginxConf.replace('location = /health {', 'location = /health {\n        add_header Cache-Control "no-store";');
-  assert.equal(locationsInheritHeadersOk(withOwnHeader), false, 'a location with its own add_header');
-  assert.equal(locationsInheritHeadersOk(nginxConf.replace(/^(\s*)add_header_inherit merge;/m, '$1# add_header_inherit merge;')), false, 'merge commented out');
-  const afterNested = nginxConf.replace(/^(\s*)charset utf-8;\n(\s*\}\s*\n\s*# Liveness)/m, '$1charset utf-8;\n$1add_header Cache-Control "no-cache";\n$2');
-  assert.notEqual(afterNested, nginxConf, 'no .md location to add a header to');
-  assert.equal(locationsInheritHeadersOk(afterNested), false, 'add_header after a nested types { } block');
-  assert.equal(healthRouteOk(nginxConf.replace('try_files /index.html =503;', 'try_files /index.html =503;\n        limit_except GET { deny all; }\n        return 200;')), false, 'return after a nested block');
-  assert.doesNotMatch(liveNginx(nginxConf), /add_header\s+Content-Type\b/, 'Content-Type comes from the MIME type, never a second header');
-  assert.match(liveNginx(nginxConf), /^\s*add_header Content-Security-Policy /m, 'the server block sends the CSP');
-});
