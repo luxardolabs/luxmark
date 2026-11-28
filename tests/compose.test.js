@@ -40,3 +40,27 @@ test('compose.yml publishes no host port: every edge reaches the container over 
   // and on the shared dev host two stacks cannot hold one port. Self-hosting publishes with docker run.
   assert.doesNotMatch(compose, /^\s+ports:/m);
 });
+
+test('the healthcheck is the nginx runtime\'s one probe, aimed at /health (repo.compose_healthcheck_canonical)', () => {
+  // The fleet's static-web probe: busybox wget --spider on a dedicated route. Port 8080 is this image's.
+  assert.match(compose, /^\s+test: \["CMD", "wget", "-q", "--spider", "http:\/\/127\.0\.0\.1:8080\/health"\]\s*$/m);
+});
+
+test('nginx answers /health with 200 on its own, without touching the SPA fallback', () => {
+  const block = nginxConf.match(/location = \/health \{([^}]*)\}/);
+  assert.ok(block, 'docker/nginx.conf has no exact `location = /health` block');
+  assert.match(block[1], /return 200/);
+  assert.match(block[1], /access_log off;/);
+});
+
+test('every compose service caps its json-file logs (repo.compose_logs_bounded)', () => {
+  // Docker's default json-file driver never rotates without max-size, so an error storm fills the node's disk.
+  assert.match(compose, /^x-logging: &logging\n\s+driver: json-file\n\s+options:\n\s+max-size: "10m"\n\s+max-file: "5"\s*$/m);
+  const services = compose.split(/^services:\n/m)[1].split(/^\S/m)[0];
+  const names = [...services.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
+  assert.ok(names.length > 0, 'no services parsed');
+  for (const name of names) {
+    const body = services.split(new RegExp(`^ {2}${name}:\\s*$`, 'm'))[1].split(/^ {2}\S/m)[0];
+    assert.match(body, /^\s+logging: \*logging\s*$/m, `service ${name} does not use the shared logging block`);
+  }
+});

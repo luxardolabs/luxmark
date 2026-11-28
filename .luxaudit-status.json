@@ -1,24 +1,94 @@
 {
   "guard": "luxaudit",
-  "guard_version": "0.20.0",
+  "guard_version": "0.22.1",
   "repo": "/repo",
   "inert": true,
   "inert_reason": "static-web app: no Python anywhere. Dependencies are 16 CDN <script>/<link> tags in src/index.html, each pinned to an immutable version and SRI-verified \u2014 enforced by luxarch's static.external_deps_pinned + static.external_deps_integrity, which is the right altitude for a markup-declared supply chain.",
   "summary": {
     "PASS": 0,
-    "FAIL": 0,
+    "FAIL": 7,
     "XFAIL": 0,
-    "INERT": 2
+    "INERT": 1
   },
+  "deptry_drift": "",
   "image": {
     "ref": "ghcr.io/luxardolabs/luxmark:2026.11.1",
-    "inert": true,
-    "inert_reason": "ghcr.io/luxardolabs/luxmark:2026.11.1: not in the registry, so nothing was released at this VERSION. A deploy that pins `:sha-\u2026` is not visible from the mount; name it in `[image] refs`",
+    "inert": false,
+    "inert_reason": "",
     "error": "",
-    "not_released": [
-      "ghcr.io/luxardolabs/luxmark:2026.11.1"
+    "not_released": [],
+    "vulnerable": [
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-11979",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r5"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86138",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r4"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86139",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r4"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86140",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r4"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86142",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r4"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86143",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r4"
+      },
+      {
+        "package": "libxml2",
+        "installed": "2.13.9-r2",
+        "vuln_id": "CVE-2026-86144",
+        "severity": "HIGH",
+        "layer": "os",
+        "path": "",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.1",
+        "fix": "2.13.9-r3"
+      }
     ],
-    "vulnerable": [],
     "deferred": []
   },
   "ignore_rows": {
@@ -26,6 +96,6 @@
     "expired": [],
     "unjudged": []
   },
-  "commit": "2b77e3c48dc742cf2d85e3c773ae5d7afeea7c78",
-  "generated_at": "2026-11-19T03:14:31Z"
+  "commit": "2696babad0def41cf77560967cd211fa81db7388",
+  "generated_at": "2026-11-28T17:35:09Z"
 }

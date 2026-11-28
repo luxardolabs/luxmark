@@ -1,6 +1,6 @@
 {
   "guard": "luxarch",
-  "guard_version": "0.372.0",
+  "guard_version": "0.377.6",
   "repo": "/repo",
   "targets": [
     {
@@ -164,9 +164,33 @@
         "example": ""
       },
       {
+        "rule": "repo.python_bytecode_compiled",
+        "status": "INERT",
+        "since": "0.376.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no image a release pushes is a Python image that installs packages \u2014 nothing to check",
+        "fix": "",
+        "example": ""
+      },
+      {
         "rule": "repo.runtime_user_cannot_write_code",
         "status": "PASS",
         "since": "0.334.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.os_packages_refreshed",
+        "status": "PASS",
+        "since": "0.376.0",
         "violations": 0,
         "crashed": false,
         "deferred": false,
@@ -728,6 +752,54 @@
         "example": ""
       },
       {
+        "rule": "repo.compose_jaeger_bounded",
+        "status": "INERT",
+        "since": "0.376.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "the deployed stack in the committed compose files runs no Jaeger \u2014 nothing to check",
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.compose_healthcheck_canonical",
+        "status": "PASS",
+        "since": "0.376.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.compose_logs_bounded",
+        "status": "PASS",
+        "since": "0.374.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.compose_no_source_mounts",
+        "status": "PASS",
+        "since": "0.376.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "fix": "",
+        "example": ""
+      },
+      {
         "rule": "repo.compose_pg_healthcheck_tcp",
         "status": "INERT",
         "since": "0.358.0",
@@ -957,20 +1029,20 @@
       }
     ],
     "summary": {
-      "PASS": 60,
+      "PASS": 64,
       "FAIL": 0,
       "XFAIL": 0,
       "XPASS": 0,
-      "INERT": 15
+      "INERT": 17
     }
   },
   "summary": {
-    "PASS": 63,
+    "PASS": 67,
     "FAIL": 0,
     "XFAIL": 0,
     "XPASS": 0,
-    "INERT": 15
+    "INERT": 17
   },
-  "commit": "2b77e3c48dc742cf2d85e3c773ae5d7afeea7c78",
-  "generated_at": "2026-11-19T03:14:31Z"
+  "commit": "2696babad0def41cf77560967cd211fa81db7388",
+  "generated_at": "2026-11-28T17:35:09Z"
 }

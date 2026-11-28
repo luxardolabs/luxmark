@@ -21,7 +21,10 @@ LABEL org.opencontainers.image.title="luxmark" \
       app.version="${BUILD_VERSION}"
 
 # Upgrade the base's OS packages: nginx:1.31-alpine lags Alpine's security fixes, and the release gate
-# (`luxaudit --image-archive`) refuses a candidate carrying a fixable HIGH/CRITICAL.
+# (`luxaudit --image-archive`) refuses a candidate carrying a fixable HIGH/CRITICAL. The image block passes
+# today's UTC date as OS_UPGRADE_DATE, so this layer's cache key changes daily and the upgrade re-runs
+# (repo.os_packages_refreshed); without it the cached layer ships the packages it was first built with.
+ARG OS_UPGRADE_DATE
 RUN apk upgrade --no-cache
 
 # Add security headers and configurations

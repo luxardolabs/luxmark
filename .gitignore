@@ -75,3 +75,6 @@ Makefile.local
 
 # Claude Code personal instructions: local only, never in the public repo
 CLAUDE.local.md
+
+# Claude Code hook session state (luxarch --emit hooks)
+.claude/.adversarial-rounds.json
