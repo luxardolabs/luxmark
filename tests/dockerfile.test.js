@@ -35,9 +35,26 @@ test('the Dockerfile matches its reviewed golden, byte for byte', () => {
   assert.notEqual(`# syntax=docker/dockerfile:1\n${dockerfile}`, golden, 'a parser directive passes');
 });
 
-// The local builds are judged by what make actually runs: `make -n <target>` must pass today's UTC
-// date (the emitted `OS_UPGRADE_DATE ?=` default). However a makefile sets the variable (`:=`
-// anywhere, `override`, a target-specific or pattern rule), a frozen date shows here.
+// The two hand-written local build targets are held to exact text: tests/golden/makefile-local-builds.mk
+// is their recipes verbatim, and each target heads exactly one rule line, so no edit to what they run
+// (an argument renamed, dropped, commented out, a second build, another Dockerfile) passes unreviewed.
+// Changing them on purpose means regenerating that golden in the same commit:
+//   awk '/^\.PHONY: docker-build-local$/,/^\t@echo .*Build complete!/' Makefile > tests/golden/makefile-local-builds.mk
+
+test('the hand-written local build targets match their reviewed golden, verbatim', () => {
+  const builds = readFileSync(join(root, 'tests/golden/makefile-local-builds.mk'), 'utf8');
+  assert.ok(makefile.includes(builds), 'docker-build-local or build-local changed: review it, then regenerate tests/golden/makefile-local-builds.mk');
+  for (const target of ['docker-build-local', 'build-local']) {
+    assert.equal(makefile.split('\n').filter((l) => l.startsWith(`${target}:`)).length, 1, `${target} heads more than one rule line`);
+  }
+  const renamed = makefile.replace('--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE)', '--build-arg APK_OS_UPGRADE_DATE=$(OS_UPGRADE_DATE)');
+  assert.notEqual(renamed, makefile);
+  assert.equal(renamed.includes(builds), false, 'a renamed build arg passes');
+});
+
+// The value the recipes pass is judged by what make resolves: `make -n <target>` must pass today's
+// UTC date (the emitted `OS_UPGRADE_DATE ?=` default), exactly once. However a makefile sets the
+// variable (`:=` anywhere, `override`, a target-specific or pattern rule), a frozen date shows here.
 
 const today = () => new Date().toISOString().slice(0, 10);
 
