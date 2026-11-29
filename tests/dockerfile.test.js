@@ -24,14 +24,14 @@ test('ARG OS_UPGRADE_DATE sits directly above the apk upgrade RUN', () => {
   assert.equal(lines[i - 1].trim(), 'ARG OS_UPGRADE_DATE');
 });
 
-// The Dockerfile is held to exact text, comments included: tests/golden/Dockerfile is a verbatim copy.
+// The Dockerfile is held to exact text, comments included: tests/golden/image-build.golden.txt is a verbatim copy.
 // Comments stay in because a leading `# syntax=`, `# escape=` or `# check=` line is a parser directive
 // that changes how the image builds. Changing the Dockerfile on purpose means copying it over its
 // golden in the same commit.
 
 test('the Dockerfile matches its reviewed golden, byte for byte', () => {
-  const golden = readFileSync(join(root, 'tests/golden/Dockerfile'), 'utf8');
-  assert.equal(dockerfile, golden, 'Dockerfile changed: review it, then copy it to tests/golden/Dockerfile');
+  const golden = readFileSync(join(root, 'tests/golden/image-build.golden.txt'), 'utf8');
+  assert.equal(dockerfile, golden, 'Dockerfile changed: review it, then copy it to tests/golden/image-build.golden.txt');
   assert.notEqual(`# syntax=docker/dockerfile:1\n${dockerfile}`, golden, 'a parser directive passes');
 });
 
