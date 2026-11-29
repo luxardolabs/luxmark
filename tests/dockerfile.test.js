@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -35,22 +35,55 @@ test('the Dockerfile matches its reviewed golden, byte for byte', () => {
   assert.notEqual(`# syntax=docker/dockerfile:1\n${dockerfile}`, golden, 'a parser directive passes');
 });
 
-// The two hand-written local build targets are held to exact text: tests/golden/makefile-local-builds.mk
-// is their recipes verbatim, and each target heads exactly one rule line, so no edit to what they run
-// (an argument renamed, dropped, commented out, a second build, another Dockerfile) passes unreviewed.
-// Changing them on purpose means regenerating that golden in the same commit:
-//   awk '/^\.PHONY: docker-build-local$/,/^\t@echo .*Build complete!/' Makefile > tests/golden/makefile-local-builds.mk
+// The two hand-written local build targets are held to what make will run: the output of
+// `make -n <target>`, prerequisites included, every variable expanded, and make's warnings (a second
+// recipe for the target says "overriding recipe"), must equal tests/golden/make-n-<target>.txt. Only
+// the values that change from run to run are replaced, as literal text: the repo path, today's date, the
+// build timestamp, the VERSION file and the commit. Any edit to what the build does (a step appended or
+// inserted, another recipe, a prerequisite, a changed variable) changes the output and fails here until
+// the golden is regenerated in the same commit, after review:
+//   docker run --rm -e UPDATE_GOLDEN=1 -v "<checkout>":/w -w /w node:24 node --test tests/dockerfile.test.js
 
-test('the hand-written local build targets match their reviewed golden, verbatim', () => {
-  const builds = readFileSync(join(root, 'tests/golden/makefile-local-builds.mk'), 'utf8');
-  assert.ok(makefile.includes(builds), 'docker-build-local or build-local changed: review it, then regenerate tests/golden/makefile-local-builds.mk');
-  for (const target of ['docker-build-local', 'build-local']) {
-    assert.equal(makefile.split('\n').filter((l) => l.startsWith(`${target}:`)).length, 1, `${target} heads more than one rule line`);
-  }
-  const renamed = makefile.replace('--build-arg OS_UPGRADE_DATE=$(OS_UPGRADE_DATE)', '--build-arg APK_OS_UPGRADE_DATE=$(OS_UPGRADE_DATE)');
-  assert.notEqual(renamed, makefile);
-  assert.equal(renamed.includes(builds), false, 'a renamed build arg passes');
-});
+const GOLDEN_HOME = '/nonexistent/golden-home';
+
+function makeDryRun(target, extra) {
+  const args = ['-n', '--no-print-directory', ...(extra ? [`--eval=${extra}`] : []), target];
+  const env = { PATH: process.env.PATH, HOME: GOLDEN_HOME };
+  const before = today();
+  const run = spawnSync('make', args, { cwd: root, env, encoding: 'utf8' });
+  const after = today();
+  return { output: `${run.stdout ?? ''}${run.stderr ?? ''}exit ${run.status}\n`, days: [before, after] };
+}
+
+function normalised({ output, days }) {
+  const git = spawnSync('git', ['-c', `safe.directory=${root}`, 'rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  const commit = git.status === 0 ? git.stdout.trim() : 'unknown';
+  const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+  let text = output.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, '{{TIMESTAMP}}');
+  for (const day of days) text = text.split(day).join('{{TODAY}}');
+  return text
+    .split(root).join('{{ROOT}}')
+    .split(`BUILD_COMMIT="${commit}"`).join('BUILD_COMMIT="{{COMMIT}}"')
+    .split(version).join('{{VERSION}}');
+}
+
+for (const target of ['build-local', 'docker-build-local']) {
+  test(`make -n ${target} runs exactly its reviewed golden`, () => {
+    const file = join(root, 'tests/golden', `make-n-${target}.txt`);
+    const actual = normalised(makeDryRun(target));
+    if (process.env.UPDATE_GOLDEN === '1') writeFileSync(file, actual);
+    assert.equal(actual, readFileSync(file, 'utf8'), `make -n ${target} changed: review it, then regenerate tests/golden/make-n-${target}.txt`);
+    const changed = {
+      'a step appended to the recipe': `${target}: ; @docker push ghcr.io/luxardolabs/luxmark:latest`,
+      'a prerequisite added': `${target}: local-prep\nlocal-prep: ; docker buildx use default`,
+      // --eval is read before the Makefile, so `override` stands in for a later committed assignment.
+      'a variable the recipe uses': 'override PLATFORM_DEV := linux/arm64\noverride PROJECT_NAME := other',
+    };
+    for (const [what, line] of Object.entries(changed)) {
+      assert.notEqual(normalised(makeDryRun(target, line)), actual, `${what} passes the golden`);
+    }
+  });
+}
 
 // The value the recipes pass is judged by what make resolves: `make -n <target>` must pass today's
 // UTC date (the emitted `OS_UPGRADE_DATE ?=` default), exactly once. However a makefile sets the

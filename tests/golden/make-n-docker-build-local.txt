@@ -1,0 +1,42 @@
+echo '\033[0;34mVersion Validation:\033[0m '
+echo '  Current Directory: {{ROOT}}'
+echo '  Version (from VERSION file): {{VERSION}}'
+if [ -z "{{VERSION}}" ]; then \
+	echo '\033[0;31mERROR: Could not determine version\033[0m '; \
+	echo 'Add a VERSION file at repo root or set MANUAL_VERSION=x.y.z'; \
+	exit 1; \
+else \
+	echo '\033[0;32mVersion validation passed!\033[0m '; \
+fi
+set -f; case 'luxardo-builder' in ''|-*|*[!A-Za-z0-9_.-]*) echo "REFUSING: BUILDX_BUILDER is one builder name ([A-Za-z0-9_.-]), not "'luxardo-builder'; exit 1;; esac
+set -f; mkdir -p '/nonexistent/golden-home/.docker'
+set -f; [ -f '/nonexistent/golden-home/.docker/buildkitd.toml' ] || printf '[worker.oci]\n  gc = true\n  [[worker.oci.gcpolicy]]\n    keepBytes = "20GB"\n    all = true\n' > '/nonexistent/golden-home/.docker/buildkitd.toml'
+set -f; docker buildx inspect 'luxardo-builder' >/dev/null 2>&1 || \
+  docker buildx create --name 'luxardo-builder' --driver docker-container \
+    --buildkitd-config '/nonexistent/golden-home/.docker/buildkitd.toml' --use
+set -f; docker buildx use 'luxardo-builder'
+set -f; strays=$(docker buildx ls 2>/dev/null | awk '$2=="docker-container"{print $1}' | grep -v '^\\_' | sed 's/\*$//' | grep -vxF 'luxardo-builder' | tr '\n' ' '); \
+if [ -n "$strays" ] && [ -z '' ]; then \
+  echo "REFUSING: stray per-project buildx builders are running: $strays"; \
+  echo "Remove them:  docker buildx rm $strays"; \
+  exit 1; \
+fi
+echo '\033[0;34mBuilding Docker image for local use (amd64 only)...\033[0m '
+DOCKER_BUILDKIT=1 docker buildx build \
+	--platform linux/amd64 --target production \
+	--build-arg OS_UPGRADE_DATE={{TODAY}} \
+	--build-arg BUILD_VERSION={{VERSION}} \
+	--build-arg BUILD_TIMESTAMP="{{TIMESTAMP}}" \
+	--build-arg BUILD_COMMIT="{{COMMIT}}" \
+	--label "org.opencontainers.image.created={{TIMESTAMP}}" \
+	--label "org.opencontainers.image.version={{VERSION}}" \
+	--label "org.opencontainers.image.title=LuxMark" \
+	--label "org.opencontainers.image.description=A premium browser-based markdown editor with live preview" \
+	--label "org.opencontainers.image.url=https://github.com/luxardolabs/luxmark" \
+	--label "org.opencontainers.image.source=https://github.com/luxardolabs/luxmark" \
+	--label "org.opencontainers.image.authors=luxardolabs" \
+	-t luxardolabs/luxmark:local \
+	--load \
+	.
+echo '\033[0;32mDocker build complete!\033[0m '
+exit 0

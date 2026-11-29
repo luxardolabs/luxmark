@@ -1,0 +1,10 @@
+echo '\033[0;34mBuilding luxardolabs/luxmark:local for local architecture...\033[0m '
+docker build \
+	--tag luxardolabs/luxmark:local --target production \
+	--build-arg OS_UPGRADE_DATE={{TODAY}} \
+	--build-arg BUILD_VERSION={{VERSION}} \
+	--build-arg BUILD_TIMESTAMP="{{TIMESTAMP}}" \
+	--build-arg BUILD_COMMIT="{{COMMIT}}" \
+	.
+echo '\033[0;32mBuild complete!\033[0m '
+exit 0
