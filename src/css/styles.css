@@ -502,6 +502,13 @@ button svg {
     line-height: 1.6;
 }
 
+.about-mascot {
+    display: block;
+    width: 130px;
+    height: auto;
+    margin: 0 auto 0.75rem;
+}
+
 .about-content p,
 .about-links {
     margin-bottom: 1rem;

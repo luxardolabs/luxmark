@@ -2,7 +2,7 @@
 // welcome document is replaced. (The source link is also how a hosted copy offers its AGPL source.)
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -30,4 +30,12 @@ test('every About link opens a new tab, so the document in the editor stays put'
   for (const link of links) {
     assert.match(link, /target="_blank" rel="noopener"/);
   }
+});
+
+test('About shows Twinkie, from an image the app ships, with alt text', () => {
+  const img = (dialog.match(/<img\b[^>]*>/) || [''])[0];
+  const src = (img.match(/\bsrc="([^"?]+)/) || [])[1];
+  assert.equal(src, 'images/luxmark-twinkie.png');
+  assert.ok(existsSync(join(root, 'src', src)), `${src} is not in src/`);
+  assert.match(img, /\balt="[^"]+"/);
 });
