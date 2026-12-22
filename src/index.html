@@ -43,6 +43,13 @@
         <header class="header">
             <h1>LuxMark</h1>
             <div class="toolbar">
+                <button id="btn-open" title="Open a markdown file (or drop one anywhere on the window)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+                    </svg>
+                    Open
+                </button>
+                <input type="file" id="file-input" accept=".md,.markdown,.mdown,.mkd,.mkdn,.mdwn,.mdx,.txt,.text,text/markdown,text/plain" hidden>
                 <button id="btn-clear" title="Clear all content">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                         <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6"/>
@@ -147,9 +154,35 @@
             <span id="char-count">0 characters</span>
             <span class="separator">|</span>
             <span id="line-count">1 line</span>
+            <button id="btn-about" class="status-about" title="Version, links and license" aria-haspopup="dialog">LuxMark by Luxardo Labs · About</button>
         </footer>
     </div>
     
+    <!-- Landing zone, shown while a file is dragged over the window -->
+    <div id="drop-zone" class="drop-zone" aria-hidden="true">
+        <div class="drop-zone-message">Drop your markdown file to open it</div>
+    </div>
+
+    <!-- About -->
+    <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+        <div class="about-content">
+            <h2 id="about-title">LuxMark</h2>
+            <p id="about-version" class="about-version" hidden></p>
+            <p>A browser-based markdown editor with live preview, built by
+                <a href="https://www.luxardolabs.com/" target="_blank" rel="noopener">Luxardo Labs</a>.</p>
+            <p>Your documents stay in this browser. Nothing you write or open is uploaded.</p>
+            <ul class="about-links">
+                <li><a href="https://github.com/luxardolabs/luxmark" target="_blank" rel="noopener">Source code on GitHub</a></li>
+                <li><a href="https://github.com/luxardolabs/luxmark/releases" target="_blank" rel="noopener">What's new</a></li>
+                <li><a href="https://github.com/luxardolabs/luxmark/issues" target="_blank" rel="noopener">Report a problem</a></li>
+                <li><a href="https://github.com/luxardolabs/luxmark/blob/main/LICENSE" target="_blank" rel="noopener">License: AGPL-3.0</a></li>
+            </ul>
+            <form method="dialog">
+                <button class="about-close">Close</button>
+            </form>
+        </div>
+    </dialog>
+
     <!-- Notification -->
     <div id="notification" class="notification"></div>
     

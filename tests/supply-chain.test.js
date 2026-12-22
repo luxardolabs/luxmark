@@ -78,16 +78,22 @@ test('there is at least one external dependency to check', () => {
 });
 
 test('rendered markdown is sanitized before it reaches innerHTML', () => {
-  // marked is NOT a sanitizer — it dropped its `sanitize` option and documents DOMPurify. Today the
-  // only content source is what the local user types, so an injection is self-inflicted; that stops
-  // being true the moment anything else can supply a document (share-by-URL, open-a-file,
-  // paste-as-HTML), and at that point unsanitized markup can read every saved document out of
-  // localStorage.
+  // marked is NOT a sanitizer — it dropped its `sanitize` option and documents DOMPurify. A document
+  // can be a file someone else wrote (js/file-open.js), and unsanitized markup in it could read the
+  // saved document out of localStorage.
   const sinkLines = appJs.split('\n').filter((l) => /\.innerHTML\s*=(?!=)/.test(l));
   assert.ok(sinkLines.length > 0, 'expected at least one innerHTML write to verify');
   for (const line of sinkLines) {
     assert.match(line, /DOMPurify\.sanitize/, `unsanitized write into innerHTML: ${line.trim()}`);
   }
+});
+
+test('the sanitizer drops <style> and <form> from a document', () => {
+  // DOMPurify allows both by default. A <style> in an opened file restyles the whole page, so it can
+  // hide the app, and auto-save restores that document on every reload.
+  const forbidden = (appJs.match(/FORBID_TAGS:\s*\[([^\]]*)\]/) || [, ''])[1];
+  assert.match(forbidden, /'style'/);
+  assert.match(forbidden, /'form'/);
 });
 
 test('declared JS globals match the scripts the page actually loads', () => {

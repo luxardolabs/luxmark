@@ -25,6 +25,7 @@ ______________________________________________________________________
 ### Editor
 
 - **Live Preview** — real-time rendering as you type
+- **Open a File** — drop a markdown or text file (up to 2 MB) anywhere on the window, or use the Open button; the file is read in your browser and never uploaded
 - **Syntax Highlighting** — CodeMirror with markdown mode
 - **Keyboard Shortcuts** — `Ctrl/Cmd+B` bold, `Ctrl/Cmd+I` italic
 - **Auto-Save** — saves to localStorage every 30 seconds
@@ -32,6 +33,7 @@ ______________________________________________________________________
 - **Word/Character/Line Count** — document statistics in the status bar
 - **Font Selector** — choose preview font (System Sans, Poppins, Georgia, Courier New, and more)
 - **Width Selector** — toggle between Wide and Full preview width
+- **About** — in the status bar: who makes LuxMark, the running version, and links to the source, releases, issues and license
 
 ### Markdown Support
 
@@ -39,7 +41,7 @@ ______________________________________________________________________
 - **Math Equations** — LaTeX via KaTeX (`$E=mc^2$` and `$$...$$` blocks)
 - **Footnotes** — academic-style references with `[^1]` syntax
 - **Syntax Highlighting** — code blocks with language detection via Highlight.js
-- **HTML Support** — embed custom HTML directly
+- **HTML Support** — embed custom HTML directly (scripts, `<style>` and `<form>` are removed)
 - **Emoji Support** — full emoji rendering in content and headers
 
 ### Copy Options

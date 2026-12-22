@@ -297,6 +297,8 @@ With LuxMark, your content is never locked in:
 
 ### 🎨 Pro Tips
 
+**Open a File** — Drop a markdown file anywhere on the window, or click Open in the toolbar. It never leaves your browser.
+
 **Custom Fonts** — Use the font selector in the toolbar to change the preview font. Your selection is saved and preserved when you copy rich text. Choose from Poppins, Georgia, Times New Roman, Arial, and more!
 
 **Preview Width** — Use the width selector to toggle between Wide (1200px) and Full width for the preview pane.
@@ -313,6 +315,6 @@ ______________________________________________________________________
 
 <div style="text-align: center; margin-top: 50px;">
   <h3>🙏 Thank You for Choosing LuxMark!</h3>
-  <p><em>Built with ❤️ by Luxardo Labs</em></p>
+  <p><em>Built with ❤️ by <a href="https://www.luxardolabs.com/">Luxardo Labs</a></em> · <a href="https://github.com/luxardolabs/luxmark">Source on GitHub</a></p>
   <p>Now go forth and create something amazing! ✨</p>
 </div>

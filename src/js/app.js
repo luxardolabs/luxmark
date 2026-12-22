@@ -1,5 +1,6 @@
 // Main Application Module
 import { Editor } from './editor.js';
+import { FileOpenError, readDocument, setupFileDrop } from './file-open.js';
 import { MarkdownParser } from './markdown-parser.js';
 import { Storage } from './storage.js';
 
@@ -9,6 +10,15 @@ class MarkdownEditorApp {
         this.parser = new MarkdownParser();
         this.storage = new Storage();
         this.previewElement = document.getElementById('preview');
+        // Looked up once, before any document is rendered: a document's own HTML can carry these ids.
+        this.notificationElement = document.getElementById('notification');
+        this.wordCountElement = document.getElementById('word-count');
+        this.charCountElement = document.getElementById('char-count');
+        this.lineCountElement = document.getElementById('line-count');
+        this.aboutDialog = document.getElementById('about-dialog');
+        this.aboutVersionElement = document.getElementById('about-version');
+        // The text as last opened: replacing anything else asks first
+        this.openedText = '';
         this.settings = {
             theme: 'light',
             editorTheme: 'default',
@@ -67,6 +77,26 @@ class MarkdownEditorApp {
     }
 
     setupEventListeners() {
+        // Open a file: the toolbar button, or a drop anywhere on the window
+        const fileInput = document.getElementById('file-input');
+        document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', () => {
+            const files = Array.from(fileInput.files);
+            fileInput.value = ''; // so picking the same file again still fires change
+            if (files.length > 0) {
+                this.openFiles(files);
+            }
+        });
+        setupFileDrop(window, document.getElementById('drop-zone'), (files) => this.openFiles(files));
+
+        // About
+        document.getElementById('btn-about').addEventListener('click', () => this.showAbout());
+        this.aboutDialog.addEventListener('click', (e) => {
+            if (e.target === this.aboutDialog) {
+                this.aboutDialog.close(); // a click on the backdrop
+            }
+        });
+
         // Toolbar buttons
         document.getElementById('btn-clear').addEventListener('click', () => this.clearContent());
         document.getElementById('btn-copy-md').addEventListener('click', () => this.copyMarkdown());
@@ -162,17 +192,18 @@ class MarkdownEditorApp {
         // through. marked is not a sanitizer -- it dropped its `sanitize` option and documents
         // DOMPurify as the answer.
         //
-        // Today the only content source is what the local user types, which makes an injection
-        // self-inflicted. That stops being true the moment anything else can supply a document --
-        // share-by-URL, open-a-file, paste-as-HTML -- and at that point unsanitized markup reads
-        // every saved document out of localStorage. Sanitizing here means that feature can be added
-        // without also having to remember this.
+        // A document can come from someone else (openFiles), so its markup is untrusted: unsanitized,
+        // it could read the saved document out of localStorage. <style> is forbidden because its
+        // rules apply to the whole page, so a document could hide the app, and auto-save would bring
+        // that document back on every reload. <form> is forbidden because it could post what is typed
+        // into it to another site.
         //
         // KaTeX lays glyphs out with inline `style` and highlight.js keys off `class`; DOMPurify
         // permits both by default, and MathML/SVG are in its default profile, so math and code
         // survive. Kept explicit so a future config tightening doesn't silently break rendering.
         this.previewElement.innerHTML = DOMPurify.sanitize(html, {
             ADD_ATTR: ['style', 'class'],
+            FORBID_TAGS: ['style', 'form'],
         });
         
         // Re-run syntax highlighting for dynamically added code blocks
@@ -187,9 +218,55 @@ class MarkdownEditorApp {
         }
         
         const stats = this.editor.getStats();
-        document.getElementById('word-count').textContent = `${stats.words} words`;
-        document.getElementById('char-count').textContent = `${stats.chars} characters`;
-        document.getElementById('line-count').textContent = `${stats.lines} line${stats.lines !== 1 ? 's' : ''}`;
+        this.wordCountElement.textContent = `${stats.words} words`;
+        this.charCountElement.textContent = `${stats.chars} characters`;
+        this.lineCountElement.textContent = `${stats.lines} line${stats.lines !== 1 ? 's' : ''}`;
+    }
+
+    async showAbout() {
+        this.aboutDialog.showModal();
+        try {
+            // Written into the image at build time; a plain checkout has none, and shows no version
+            const response = await fetch('version.json');
+            if (response.ok) {
+                const { version } = await response.json();
+                this.aboutVersionElement.textContent = `Version ${version}`;
+                this.aboutVersionElement.hidden = false;
+            }
+        } catch (error) {
+            console.error('Failed to load version:', error);
+        }
+    }
+
+    async openFiles(files) {
+        this.aboutDialog.close(); // it would cover the outcome
+        let opened;
+        try {
+            opened = await readDocument(files);
+        } catch (error) {
+            if (!(error instanceof FileOpenError)) {
+                console.error('Failed to open file:', error);
+            }
+            this.showNotification(error instanceof FileOpenError ? error.message : 'Failed to open file', 'error');
+            return;
+        }
+
+        const current = this.editor.getValue();
+        const edited = current.trim() !== '' && current !== this.openedText;
+        if (edited && !confirm(`Open ${opened.name}? It replaces the document in the editor.`)) {
+            return;
+        }
+
+        this.showDocument(opened.text);
+        this.previewElement.parentElement.scrollTop = 0;
+        this.editor.focus();
+        this.showNotification(`Opened ${opened.name}`);
+    }
+
+    // Put a document in the editor that is safe to replace until it is edited
+    showDocument(text) {
+        this.editor.setValue(text);
+        this.openedText = this.editor.getValue(); // as the editor holds it: line endings normalized
     }
 
     clearContent() {
@@ -401,7 +478,7 @@ class MarkdownEditorApp {
     }
 
     showNotification(message, type = 'success') {
-        const notification = document.getElementById('notification');
+        const notification = this.notificationElement;
         notification.textContent = message;
         notification.className = `notification ${type} show`;
         
@@ -415,10 +492,13 @@ class MarkdownEditorApp {
             const response = await fetch(`welcome-to-luxmark.md?t=${Date.now()}`);
             if (response.ok) {
                 const welcomeContent = await response.text();
-                this.editor.setValue(welcomeContent);
+                if (this.editor.getValue() !== '') {
+                    return; // a file was opened, or typing began, while this loaded
+                }
+                this.showDocument(welcomeContent);
             } else {
                 // Fallback welcome message if file can't be loaded
-                this.editor.setValue(`# Welcome to LuxMark! 🚀
+                this.showDocument(`# Welcome to LuxMark! 🚀
 
 Start typing your markdown here...
 
@@ -426,7 +506,7 @@ Start typing your markdown here...
             }
         } catch (error) {
             console.error('Failed to load welcome file:', error);
-            this.editor.setValue(`# Welcome to LuxMark! 🚀
+            this.showDocument(`# Welcome to LuxMark! 🚀
 
 Start typing your markdown here...`);
         }
