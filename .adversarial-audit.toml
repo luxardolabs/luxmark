@@ -1,0 +1,58 @@
+# What an attacker wants from LuxMark and where it sits. `/adversarial-audit` ranks by [profile] and
+# records what it attacked under [slices]; luxarch's attack-surface sweep reads both.
+
+[profile]
+written = "2026-12-22"
+commit = "0a4cc2deebaff9879928ba3040a21c5af5cecd3f"
+crown_jewels = [
+  "the visitor's document: it exists only in their browser's localStorage, so reading it out is a privacy breach and overwriting it is permanent loss",
+  "script execution on the app's origin: it reads and rewrites every document the visitor opens from then on",
+  "the published image and the live site: one bad build reaches every visitor and every self-hoster",
+]
+actors = [
+  "an anonymous visitor to a hosted copy, who can send any path, method, Host or header",
+  "the author of a markdown file someone else opens, drops or pastes",
+  "another website the visitor has open: framing, links into the app, window references",
+  "a CDN or font host the page loads from",
+  "a self-hoster running the public image with no configuration, on any hostname",
+]
+boundaries = [
+  "a file opened by drop or the Open button, and text typed or pasted, into marked, KaTeX and DOMPurify, then innerHTML",
+  "rendered HTML out to the clipboard, the HTML download and the PDF export, where it is opened outside this app's CSP",
+  "localStorage content and settings, read back on every load",
+  "any request path into nginx, including missing files and dotfiles",
+  "the checkout into the image: whatever sits in a directory the Dockerfile copies",
+  "scripts, styles and fonts from cdnjs, jsDelivr and Google Fonts",
+]
+hot_spots = [
+  { path = "src/js/app.js", why = "the one innerHTML sink; the sanitizer runs before highlight.js rewrites code blocks" },
+  { path = "src/js/markdown-parser.js", why = "regex passes splice KaTeX output and saved code blocks into HTML through placeholder comments a document can also write" },
+  { path = "src/js/storage.js", why = "the HTML export puts the file name into the page unescaped, and a failed save is only logged, so work can be lost silently" },
+  { path = "src/js/file-open.js", why = "new, and the first path by which someone else's document arrives" },
+  { path = "docker/nginx.conf", why = "the CSP and the other headers live here; a missing file is answered 200 with index.html, so a missing script looks like a page" },
+  { path = "src/index.html", why = "scripts and styles load from fixed URLs, so a proxy that caches them for long serves old code with a new page after a release" },
+]
+out_of_scope = [
+  { path = "Makefile", why = "release and deploy tooling: attacked repeatedly in 2026-10 and 2026-11; its threat model is a mistake on the build host, not a hostile shell" },
+  { path = ".claude/", why = "assets the fleet guards emit, attacked where they are made" },
+  { path = "docker/nginx-prod-site.conf", why = "a local copy git does not track; the live proxy's config belongs to another repo, and its effect on this app is attacked through src/index.html" },
+]
+history = [
+  "2026-09-13: rendered markdown reached innerHTML unsanitized, and CDN scripts were unpinned (LUXMARK-10)",
+  "2026-10: the CSP allowed inline script and eval with nothing using them (release 2026.10.0)",
+  "2026-11-28: /health answered 200 with no app files, and two routes dropped the security headers (LUXMARK-61)",
+  "2026-12-22: nginx built directory redirects from the request's Host (LUXMARK-63)",
+]
+
+[profile.surface]
+routes = 0
+anon = 0
+money = 0
+credential = 0
+upload = 0
+webhook = 0
+mounts = 0
+jobs = 0
+tools = 0
+server_config = 3
+client_input = 17
