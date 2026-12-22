@@ -54,5 +54,5 @@ webhook = 0
 mounts = 0
 jobs = 0
 tools = 0
-server_config = 3
+server_config = 2
 client_input = 17
