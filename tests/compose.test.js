@@ -73,6 +73,10 @@ for (const [file, text] of [['docker/nginx.conf', nginxConf], ['docker/nginx-mai
 // the deployed stack beside its golden. compose.yml is the only one.
 const extraComposeFiles = (names) => names.filter((n) => /^(docker-)?compose\b.*\.ya?ml$/i.test(n) && n !== 'compose.yml');
 
+test('nginx builds no redirect from the request Host header', () => {
+  assert.match(live(nginxConf), /^ {4}absolute_redirect off;$/m);
+});
+
 test('compose.yml is the only compose file at the repo root', () => {
   assert.deepEqual(extraComposeFiles(readdirSync(root)), []);
   for (const name of ['compose.override.yml', 'compose.override.yaml', 'docker-compose.yml', 'docker-compose.override.yml', 'compose.dev.yml']) {
