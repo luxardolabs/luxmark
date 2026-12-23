@@ -1,6 +1,6 @@
 {
   "guard": "luxarch",
-  "guard_version": "0.377.8",
+  "guard_version": "0.390.0",
   "repo": "/repo",
   "targets": [
     {
@@ -16,6 +16,7 @@
           "deferred": false,
           "inert": false,
           "inert_reason": "",
+          "unjudged": [],
           "fix": "",
           "example": ""
         },
@@ -28,6 +29,7 @@
           "deferred": false,
           "inert": false,
           "inert_reason": "",
+          "unjudged": [],
           "fix": "",
           "example": ""
         },
@@ -40,6 +42,7 @@
           "deferred": false,
           "inert": false,
           "inert_reason": "",
+          "unjudged": [],
           "fix": "",
           "example": ""
         }
@@ -64,6 +67,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -76,6 +80,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -88,6 +93,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -100,6 +106,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -112,6 +119,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -124,6 +132,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -136,6 +145,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -148,6 +158,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -160,6 +171,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -172,6 +184,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no image a release pushes is a Python image that installs packages \u2014 nothing to check",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -184,6 +197,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -196,6 +210,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -208,6 +223,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -220,6 +236,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -232,6 +249,33 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.land_queue_declared",
+        "status": "INERT",
+        "since": "0.388.1",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "`[agents] roles` declares 0 role(s): one agent lands one branch at a time, so no queue is needed",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.agent_roles_declared",
+        "status": "INERT",
+        "since": "0.389.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no native app tree with its own CLAUDE.md below the root (luxios's block, an Xcode project or a Swift package): one agent works here",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -244,6 +288,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no long-running service target (fastapi-web / collector / poller): a library or a static site does not configure process logging",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -256,6 +301,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no log call found in first-party Python: nothing to judge",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -268,6 +314,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -280,6 +327,20 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.guard_images_run_through_guard_run",
+        "status": "PASS",
+        "since": "0.389.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -292,6 +353,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -304,6 +366,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -316,6 +379,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no `db-verify` target in a committed makefile \u2014 there is no migration-chain run to judge",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -328,6 +392,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -340,6 +405,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -352,6 +418,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -364,6 +431,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -376,6 +444,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no alembic env.py found (nothing carrying `context.configure`) \u2014 there is no migration runner here whose URL could be overridden, so the invariant was never evaluated. NOT a clearance: a repo that DOES migrate and whose env.py this scan missed is carrying the defect unexamined, and that is worth an escalation",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -388,6 +457,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -400,6 +470,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -412,6 +483,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -424,6 +496,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "this run is WRITING the status files (`make status`), so the files on disk are the ones it is replacing \u2014 judging them would record a red about themselves in the committed snapshot. The next `make check` judges what was written",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -436,6 +509,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -448,6 +522,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -460,6 +535,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -472,6 +548,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no relational data layer (no SQLAlchemy/SQLModel/Alembic/psycopg/asyncpg dependency, no alembic.ini, no app/db|app/models dir) \u2014 there is no throwaway DB to protect and no dev DB a suite could hit, so the test-DB harness does not apply (a collector/poller that writes only to InfluxDB). Standing up an unused Postgres to turn this green would be a hollow green \u2014 don't.",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -484,6 +561,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no alembic migration chain (no alembic.ini, no versions/ dir) \u2014 there is no chain to build-verify; a create_all-only or non-relational repo has nothing here to check. Standing up alembic just to satisfy this would be a hollow green \u2014 don't.",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -496,6 +574,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -508,6 +587,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -520,6 +600,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no `scripts/ops/` directory beside any app package, so there is no one-off operator script to judge (a script kept elsewhere is not seen: its home is `<component>/scripts/ops/`)",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -532,6 +613,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -544,6 +626,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -556,6 +639,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -568,6 +652,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -580,6 +665,20 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.exceptions_reviewed",
+        "status": "PASS",
+        "since": "0.380.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -592,6 +691,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no Python version is declared anywhere (no .luxlint.toml target, no requires-python, no Dockerfile base) \u2014 nothing to compare, so no verdict rather than a vacuous pass.",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -604,6 +704,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no resolved lockfile found (no poetry.lock, uv.lock or pinned requirements.txt at the repo root or any declared app dir) \u2014 there is no record of which versions this repo actually runs, so no floor could be compared. NOT a clearance: a repo that DOES ship Python dependencies without a committed lock is carrying un-reproducible builds, which is its own problem worth raising",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -616,6 +717,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -628,6 +730,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -640,6 +743,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -652,6 +756,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -664,6 +769,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -676,6 +782,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -688,6 +795,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -700,6 +808,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -712,6 +821,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -724,6 +834,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -736,6 +847,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -748,6 +860,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -760,6 +873,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "the deployed stack in the committed compose files runs no Jaeger \u2014 nothing to check",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -772,6 +886,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -784,6 +899,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -796,6 +912,35 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.compose_file_mounts_fail_closed",
+        "status": "INERT",
+        "since": "0.390.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no service bind-mounts a file the repo commits \u2014 nothing to check",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.front_upstream_pinned",
+        "status": "INERT",
+        "since": "0.390.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "judged nothing at 1 site(s) it could not read, and found no violation where it could: compose.yml: NOT JUDGED: the front `luxmark` (its image is built FROM `nginx:1.31-alpine`) joins `luxardolabs`, which other projects' containers join, and its nginx reads what the repo does not show (`its image, ${LUXMARK_IMAGE:-ghcr.io/luxardolabs/luxmark}:${TAG:?set TAG to the version being deployed}`, `/etc/nginx/nginx.conf`), so where it sends requests cannot be read. A front that sends any on runs the stock nginx image, started as it starts itself, with each configuration file bind-mounted from the repo by its path, or leaves the shared network; an nginx that only serves its own files has nothing to change",
+        "unjudged": [
+          "compose.yml"
+        ],
         "fix": "",
         "example": ""
       },
@@ -808,6 +953,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no committed compose service carries a healthcheck that probes Postgres \u2014 nothing to check",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -820,6 +966,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -832,6 +979,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no committed compose stack deploys a backing service (database, cache, queue, object store, search) \u2014 nothing for the test stack to match",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -844,6 +992,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -856,6 +1005,20 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.prod_host_declared",
+        "status": "INERT",
+        "since": "0.389.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no `[prod_host]` declares that this repo's prod stack is a compose stack behind a prod host's edge (a prod on kustomize or a platform of its own is not judged). A compose prod stack on a fleet prod host declares it. Declare how the prod stack is reached, in `.luxarch.toml`: `[prod_host]` with `front` (\"nginx\": its own nginx takes the request, or \"app\": the app itself), `service` (the compose service the prod edge hands requests to), `network` (the prod host's edge network), `edge` (the edge's pinned address on it) and `address` (this front's pinned address, from infra's table). --doc FLEET-BUILD-DEPLOY-STANDARD, \"The prod edge\"",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -868,6 +1031,20 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "not a Python service target (fastapi-web / collector / poller): no pytest suite or service stack for the block to run",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.test_suite_parallel",
+        "status": "INERT",
+        "since": "0.390.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no `make test` of a test block that sizes workers (v17 or later; repo.test_block_wired owns that)",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -880,6 +1057,20 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.prod_deploy_wired",
+        "status": "PASS",
+        "since": "0.378.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -892,6 +1083,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no poetry.lock \u2014 this repo does not use Poetry",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -904,6 +1096,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -916,6 +1109,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -928,6 +1122,20 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.migrations_run_at_deploy",
+        "status": "INERT",
+        "since": "0.378.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no alembic migration chain: nothing to migrate at deploy",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -940,6 +1148,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -952,6 +1161,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -964,6 +1174,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -976,6 +1187,7 @@
         "deferred": false,
         "inert": true,
         "inert_reason": "no pyproject.toml declares a `[build-system] build-backend` \u2014 this repo builds no distribution, so there is no backend to judge",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -988,6 +1200,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -1000,6 +1213,7 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
@@ -1012,37 +1226,39 @@
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       },
       {
         "rule": "repo.entrypoint_execs",
         "status": "PASS",
-        "since": "0.27.0",
+        "since": "0.380.0",
         "violations": 0,
         "crashed": false,
         "deferred": false,
         "inert": false,
         "inert_reason": "",
+        "unjudged": [],
         "fix": "",
         "example": ""
       }
     ],
     "summary": {
-      "PASS": 64,
+      "PASS": 67,
       "FAIL": 0,
       "XFAIL": 0,
       "XPASS": 0,
-      "INERT": 17
+      "INERT": 24
     }
   },
   "summary": {
-    "PASS": 67,
+    "PASS": 70,
     "FAIL": 0,
     "XFAIL": 0,
     "XPASS": 0,
-    "INERT": 17
+    "INERT": 24
   },
-  "commit": "8cde70fabbae9839479116ba82cb04b640b0cfa0",
-  "generated_at": "2026-12-23T06:10:43Z"
+  "commit": "b6d51304afb295f75177156ea55e5931308a76e5",
+  "generated_at": "2026-12-23T06:56:10Z"
 }

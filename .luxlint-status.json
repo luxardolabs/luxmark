@@ -1,6 +1,6 @@
 {
   "guard": "luxlint",
-  "guard_version": "0.84.0",
+  "guard_version": "0.89.0",
   "repo": "/repo",
   "source": [
     "src/js"
@@ -91,7 +91,7 @@
     {
       "rule": "lint.eslint",
       "status": "PASS",
-      "since": "0.18.0",
+      "since": "0.85.0",
       "violations": 0,
       "sites": [],
       "deferred": false
@@ -214,6 +214,6 @@
     "INERT": 9
   },
   "mypy": "separate: `luxlint --mypy` ([mypy].baseline ratchet)",
-  "commit": "8cde70fabbae9839479116ba82cb04b640b0cfa0",
-  "generated_at": "2026-12-23T06:10:43Z"
+  "commit": "b6d51304afb295f75177156ea55e5931308a76e5",
+  "generated_at": "2026-12-23T06:56:10Z"
 }

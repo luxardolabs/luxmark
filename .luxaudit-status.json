@@ -1,6 +1,6 @@
 {
   "guard": "luxaudit",
-  "guard_version": "0.22.1",
+  "guard_version": "0.24.0",
   "repo": "/repo",
   "inert": true,
   "inert_reason": "static-web app: no Python anywhere. Dependencies are 16 CDN <script>/<link> tags in src/index.html, each pinned to an immutable version and SRI-verified \u2014 enforced by luxarch's static.external_deps_pinned + static.external_deps_integrity, which is the right altitude for a markup-declared supply chain.",
@@ -17,6 +17,16 @@
     "inert_reason": "",
     "error": "",
     "not_released": [],
+    "os": [
+      {
+        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
+        "declared": "ghcr.io/luxardolabs/luxmark:{version}",
+        "title": "luxmark",
+        "family": "alpine",
+        "name": "3.24.4",
+        "eosl": false
+      }
+    ],
     "vulnerable": [
       {
         "package": "busybox",
@@ -156,6 +166,6 @@
     "expired": [],
     "unjudged": []
   },
-  "commit": "8cde70fabbae9839479116ba82cb04b640b0cfa0",
-  "generated_at": "2026-12-23T06:10:43Z"
+  "commit": "b6d51304afb295f75177156ea55e5931308a76e5",
+  "generated_at": "2026-12-23T06:56:10Z"
 }

@@ -22,11 +22,15 @@ const VERSION = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 const HEX = 'ab'.repeat(32);
 const PRIVATE = 'reg.test/luxardolabs/luxmark';
 const GHCR = 'ghcr.io/luxardolabs/luxmark';
+// `make release` runs `make check` first. In the sandbox its legs are the two guards the fake docker can
+// answer for; the secret scan needs a real gitleaks reading a real history.
+const GATE_LEGS = 'CHECK_LEGS := lint arch\n';
 
 // MANIFEST: notfound | exists | unreachable   SCAN: pass | fail   DIGEST_OUT: what the digest read returns
 // MANIFEST_EXISTS: a ref prefix that exists whatever MANIFEST says (the private :VERSION for release-public)
 // DIGEST_GHCR: what the digest read returns for a ghcr.io ref (default: DIGEST_OUT's answer)
 // DIGEST_LATEST: the same for ghcr.io :latest (default: DIGEST_GHCR's answer)
+// REVISION: the commit the published images were built from (default: HEAD)
 // PLATS: amd64only makes the candidate's arm64 image unpullable
 const FAKE_DOCKER = `#!/bin/sh
 echo "docker $*" >> "$DOCKER_LOG"
@@ -45,13 +49,25 @@ case "$1 $2" in
       *inspect*Manifest.Digest.Encoded*) echo "\${DIGEST_OUT:-${HEX}}" ;;
       *inspect*Manifest.MediaType*) echo 'application/vnd.oci.image.index.v1+json' ;;
       *inspect*Platform.OS*) echo 'linux/amd64 linux/arm64 ' ;;
-      *inspect*image.revision*) r=$(git rev-parse HEAD); echo "$r $r " ;;
+      *inspect*image.revision*) r=\${REVISION:-$(git rev-parse HEAD)}; echo "$r $r " ;;
     esac; exit 0 ;;
   "buildx ls") exit 0 ;;
 esac
 if [ "$1" = pull ]; then case "$*" in *linux/arm64*) [ "$PLATS" = amd64only ] && { echo 'no matching manifest for linux/arm64' >&2; exit 1; } ;; esac; fi
 if [ "$1" = save ]; then while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tar > "$2"; shift; done; exit 0; fi
 if [ "$1" = run ]; then case "$*" in *--image-archive*) [ "$SCAN" = fail ] && exit 1 ;; esac; fi
+# compose resolves the stack from the env file it is given (else .env): one service, its image and tag.
+if [ "$1" = compose ]; then
+  f=.env; prev=; for a in "$@"; do [ "$prev" = --env-file ] && f=$a; prev=$a; done
+  img=$(sed -n 's/^LUXMARK_IMAGE=//p' "$f" 2>/dev/null); img=\${img:-ghcr.io/luxardolabs/luxmark}:$(sed -n 's/^TAG=//p' "$f" 2>/dev/null)
+  case "$*" in
+    *"config --images"*) echo "$img" ;;
+    *" config"*) printf 'name: luxmark\\nservices:\\n  luxmark:\\n    image: %s\\n' "$img" ;;
+  esac; exit 0
+fi
+# A guard's published :latest is the version this Makefile pins (GUARD_LATEST: another version).
+if [ "$1" = run ]; then for g in luxarch luxlint luxaudit; do case "$*" in *"/$g:latest --version")
+  v=$(sed -n "s/^$(echo "$g" | tr a-z A-Z)_VERSION *:= *//p" Makefile); echo "$g \${GUARD_LATEST:-$v}"; exit 0 ;; esac; done; fi
 # GUARD_FAIL: every guard container (luxlint, luxarch, ...) reports a red.
 if [ "$1" = run ] && [ -n "$GUARD_FAIL" ]; then case "$*" in *luxlint*|*luxarch*|*luxaudit*) exit 1 ;; esac; fi
 exit 0
@@ -108,9 +124,11 @@ function sandbox({ tag = true, registry = 'reg.test', local, sub = 'luxmark' } =
   // The topology lives where the real repo keeps it: a gitignored Makefile.local. The block refuses a
   // REGISTRY from the shell or the command line, so it can only come from here.
   // `local` replaces that file's text; null leaves it out, as in a clean clone.
-  if (local === undefined) writeFileSync(join(dir, 'Makefile.local'), `LUX_REGISTRY := ${registry}\nREGISTRY     := ${registry}\nPRIVATE_REGISTRY := ${registry}\n`);
+  if (local === undefined) writeFileSync(join(dir, 'Makefile.local'), `LUX_REGISTRY := ${registry}\nREGISTRY     := ${registry}\nPRIVATE_REGISTRY := ${registry}\n${GATE_LEGS}`);
   else if (local !== null) writeFileSync(join(dir, 'Makefile.local'), local);
-  writeFileSync(join(dir, '.gitignore'), 'Makefile.local\n');
+  writeFileSync(join(dir, '.gitignore'), 'Makefile.local\n.env.prod\n');
+  copyFileSync(join(root, 'compose.yml'), join(dir, 'compose.yml'));
+  writeFileSync(join(dir, '.env.prod'), 'TAG=0\n');
   // The block refuses a Dockerfile the commit does not hold; the fake docker never builds it.
   writeFileSync(join(dir, 'Dockerfile'), 'FROM scratch\n');
   writeFileSync(join(dir, 'VERSION'), `${VERSION}\n`);
@@ -187,6 +205,13 @@ test('a clean, tagged, unreleased candidate is built once, scanned, then created
   assert.ok(lastScan >= 0 && r.calls.indexOf(promote[0]) > lastScan, `every scan must run before :VERSION is created\n${r.trace}`);
 });
 
+test('a red gate refuses the release before anything is built', () => {
+  const r = release({ env: { GUARD_FAIL: '1' } });
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /REFUSING: make check is red on v/);
+  assert.deepEqual([...builds(r.calls), ...promotions(r.calls)], [], r.trace);
+});
+
 test('make release publishes no GitHub Release: users pull from GHCR, so the Release follows release-public', () => {
   const r = release();
   assert.equal(r.status, 0, r.out);
@@ -219,7 +244,8 @@ const PUBLIC_OK = { target: 'release-public', env: { MANIFEST_EXISTS: `${PRIVATE
 test('make release writes nothing to GHCR and moves no :latest (it only reads GHCR, to refuse a public VERSION)', () => {
   const r = release();
   assert.equal(r.status, 0, r.out);
-  const reads = (c) => c.startsWith('docker manifest inspect ');
+  // The gate reads each guard's own :latest, to refuse a stale pin.
+  const reads = (c) => c.startsWith('docker manifest inspect ') || /\/lux(arch|lint|audit):latest( --version)?$/.test(c);
   assert.deepEqual(r.calls.filter((c) => !reads(c) && (c.includes('ghcr.io') || c.includes(':latest'))), [], r.trace);
 });
 
@@ -391,7 +417,7 @@ for (const target of ['gh-release', 'release', 'release-public']) {
 
 // A flag written into Makefile.local is in effect for the run, but GNU make 4.3 keeps it as written
 // (`-kj4`, `--kee`), so the lock refuses any change a makefile makes to MAKEFLAGS.
-const LOCAL = `LUX_REGISTRY := reg.test\nREGISTRY     := reg.test\nPRIVATE_REGISTRY := reg.test\n`;
+const LOCAL = `LUX_REGISTRY := reg.test\nREGISTRY     := reg.test\nPRIVATE_REGISTRY := reg.test\n${GATE_LEGS}`;
 const CHANGED_FLAGS = /a makefile changes make's flags/;
 for (const [line, target] of [
   ['MAKEFLAGS += -k', 'release-public'],
@@ -828,7 +854,7 @@ for (const [target, arg] of [['status', 'LUXARCH_VERSION=0.1.0'], ['status', 'LU
 }
 
 test('CHECK_LEGS from the environment is refused', () => {
-  const r = release({ target: 'check', env: { CHECK_LEGS: 'test' } });
+  const r = release({ target: 'check', local: LOCAL.replace(GATE_LEGS, ''), env: { CHECK_LEGS: 'test' } });
   assert.notEqual(r.status, 0, r.out);
   assert.match(r.out, /CHECK_LEGS comes from the environment/);
 });
@@ -955,9 +981,8 @@ for (const [name, opts] of [
 test('a site guard in Makefile.local that a prod-deploy command-line variable satisfies lets the deploy through', () => {
   const local = `${PROD_LOCAL}ifneq ($(filter prod-deploy,$(MAKECMDGOALS)),)\nifneq ($(CONFIRM),yes)\n$(error pass CONFIRM=yes to deploy)\nendif\nendif\n`;
   const live = (sb) => {
-    writeFileSync(join(sb.dir, 'compose.yml'), 'services: {}\n');
     writeFileSync(join(sb.parent, 'ssh'), '#!/bin/sh\necho "ssh $*" >> "$DOCKER_LOG"\ncat >> "$DOCKER_LOG"\n');
-    writeFileSync(join(sb.parent, 'curl'), `#!/bin/sh\necho "curl $*" >> "$DOCKER_LOG"\necho '{"version":"${VERSION}","commit":"abc1234"}'\n`);
+    writeFileSync(join(sb.parent, 'curl'), `#!/bin/sh\necho "curl $*" >> "$DOCKER_LOG"\nfor a in "$@"; do [ "$prev" = -o ] && out=$a; prev=$a; done\necho '{"version":"${VERSION}","commit":"abc1234"}' > "$out"; printf 200\n`);
     for (const n of ['ssh', 'curl']) chmodSync(join(sb.parent, n), 0o755);
   };
   const refused = release({ target: 'prod-deploy', local, setup: live, env: { MANIFEST_EXISTS: `${GHCR}:` } });
@@ -966,17 +991,11 @@ test('a site guard in Makefile.local that a prod-deploy command-line variable sa
   assert.equal(r.status, 0, r.out);
   assert.ok(sshCalls(r).length > 0, r.trace);
 });
-test('make prod-deploy MANUAL_VERSION=<older> is the rollback: it pins the node to that version', () => {
-  const ROLLBACK = '2026.10.0';
-  const live = ({ parent, dir }) => {
-    writeFileSync(join(dir, 'compose.yml'), 'services: {}\n');
-    writeFileSync(join(parent, 'ssh'), '#!/bin/sh\necho "ssh $*" >> "$DOCKER_LOG"\ncat >> "$DOCKER_LOG"\n');
-    writeFileSync(join(parent, 'curl'), `#!/bin/sh\necho "curl $*" >> "$DOCKER_LOG"\necho '{"version":"${ROLLBACK}","commit":"abc1234"}'\n`);
-    for (const n of ['ssh', 'curl']) chmodSync(join(parent, n), 0o755);
-  };
-  const r = release({ target: 'prod-deploy', args: [`MANUAL_VERSION=${ROLLBACK}`], local: PROD_LOCAL, setup: live, env: { MANIFEST_EXISTS: `${GHCR}:${ROLLBACK}` } });
-  assert.equal(r.status, 0, r.out);
-  assert.ok(r.calls.some((c) => c.includes(`"TAG=%s\\n" "${ROLLBACK}"`)), r.trace);
+test('prod-deploy refuses an image built from another commit: a rollback runs from its own tag', () => {
+  const r = release({ target: 'prod-deploy', args: ['MANUAL_VERSION=2026.10.0'], local: PROD_LOCAL, setup: fakeRemote, env: { MANIFEST_EXISTS: `${GHCR}:`, REVISION: 'c'.repeat(40) } });
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /was built from commit c+.*git checkout v2026\.10\.0/);
+  assert.deepEqual(sshCalls(r), [], r.trace);
 });
 
 for (const args of [[], ['-i']]) {
