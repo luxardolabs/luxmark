@@ -185,10 +185,16 @@
     },
     {
       "rule": "docs.markdown_format",
-      "status": "PASS",
+      "status": "FAIL",
       "since": "0.10.0",
-      "violations": 0,
-      "sites": [],
+      "violations": 1,
+      "sites": [
+        {
+          "path": "src/welcome-to-luxmark.md",
+          "line": null,
+          "detail": "hard-wrapped / not canonically formatted"
+        }
+      ],
       "deferred": false
     },
     {
@@ -201,13 +207,13 @@
     }
   ],
   "summary": {
-    "PASS": 14,
-    "FAIL": 0,
+    "PASS": 13,
+    "FAIL": 1,
     "XFAIL": 0,
     "XPASS": 0,
     "INERT": 9
   },
   "mypy": "separate: `luxlint --mypy` ([mypy].baseline ratchet)",
-  "commit": "9709b0ab30aba7761aa18b0e6a9b50c05eee3658",
-  "generated_at": "2026-12-22T20:49:16Z"
+  "commit": "53ae703f6bde631a18eaaf7d833e0e8c6ab651e3",
+  "generated_at": "2026-12-23T06:07:32Z"
 }

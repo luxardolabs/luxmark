@@ -104,9 +104,7 @@ export class MarkdownParser {
         // Configure GFM settings
         markedInstance.use({
             gfm: true,
-            breaks: true,
-            headerIds: true,
-            mangle: false
+            breaks: true
         });
         
         // Add footnote support if available
@@ -116,20 +114,6 @@ export class MarkdownParser {
 
         markedInstance.use(mathExtension);
 
-        // Configure syntax highlighting
-        markedInstance.setOptions({
-            highlight: function(code, lang) {
-                if (lang && hljs.getLanguage(lang)) {
-                    try {
-                        return hljs.highlight(code, { language: lang }).value;
-                    } catch (e) {
-                        console.error('Highlight error:', e);
-                    }
-                }
-                return hljs.highlightAuto(code).value;
-            }
-        });
-        
         // Store the instance
         this.marked = markedInstance;
     }
