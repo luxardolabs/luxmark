@@ -56,3 +56,24 @@ jobs = 0
 tools = 0
 server_config = 2
 client_input = 17
+
+[slices."client-input"]
+fingerprint = "8c93e390443a8a3ce53dd6a850faf70f1159bb3a6da2a8c0ee476fe02f10044e"
+commit = "c040fcdcacafc8f309fe82dcd5ca09833030915e"
+date = "2026-12-22"
+epic = "LUXMARK-65"
+findings = ["c040fcd", "14a5201"]
+
+[slices."image-build"]
+fingerprint = "996bb81b5ca0e09b5c00186ceb7b7fb82a99718fc3c98c7e0575a793cfd5b337"
+commit = "c040fcdcacafc8f309fe82dcd5ca09833030915e"
+date = "2026-12-22"
+epic = "LUXMARK-65"
+findings = ["c040fcd"]
+
+[slices."serving"]
+fingerprint = "e5e4c1face734c180e21ebf88a04121ea98e4f73282b166778a830dbe7b4bad0"
+commit = "c040fcdcacafc8f309fe82dcd5ca09833030915e"
+date = "2026-12-22"
+epic = "LUXMARK-65"
+findings = ["c040fcd"]
