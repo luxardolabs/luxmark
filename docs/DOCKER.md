@@ -6,7 +6,7 @@ This guide covers building, running, and deploying LuxMark with Docker.
 
 ```bash
 # Run a published release on a host port
-docker run -d -p 8080:8080 --name luxmark ghcr.io/luxardolabs/luxmark:2026.11.0
+docker run -d -p 8080:8080 --name luxmark ghcr.io/luxardolabs/luxmark:2026.12.0
 
 # Or build and run from source
 docker build -t luxmark .
@@ -22,7 +22,7 @@ compose.yml is the stack behind a reverse proxy: it publishes no host port, and 
 ### Development
 
 ```bash
-cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.11.0
+cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.12.0
 docker network create luxardolabs 2>/dev/null || true   # the proxy's network; compose.yml joins it
 docker compose up -d     # needs TAG in .env (compose.yml uses ${TAG:?})
 docker compose logs -f
@@ -61,7 +61,7 @@ The scripts and stylesheets carry a `?v=` that changes with their content, so th
 ```yaml
 services:
   luxmark:
-    image: ghcr.io/luxardolabs/luxmark:2026.11.0
+    image: ghcr.io/luxardolabs/luxmark:2026.12.0
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.luxmark.rule=Host(`luxmark.yourdomain.com`)"
@@ -134,7 +134,7 @@ docker build --no-cache -t luxmark .
 
 ```bash
 # Move to a new release: set TAG in .env, then pull and recreate
-sed -i 's/^TAG=.*/TAG=2026.11.0/' .env
+sed -i 's/^TAG=.*/TAG=2026.12.0/' .env
 docker compose pull
 docker compose up -d --wait
 docker exec luxmark-web wget -qO- http://127.0.0.1:8080/version.json   # should report the new version

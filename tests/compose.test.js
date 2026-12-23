@@ -112,3 +112,12 @@ test('a missing file is a 404, and every file is checked for a new version on ea
   assert.match(live(nginxConf), /location \/ \{\n\s*try_files \$uri \$uri\/ =404;\n/);
   assert.match(live(nginxConf), /^ {4}add_header Cache-Control "no-cache" always;$/m);
 });
+
+test('the version the self-hosting docs tell people to run is the current release', () => {
+  const VERSION = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+  for (const file of ['README.md', 'docs/DOCKER.md', '.env.example']) {
+    const named = [...readFileSync(join(root, file), 'utf8').matchAll(/(?:luxardolabs\/luxmark:|TAG=)(\d{4}\.\d{2}\.\d+)/g)].map((m) => m[1]);
+    assert.ok(named.length > 0, `${file} names no version to run`);
+    assert.deepEqual(named.filter((v) => v !== VERSION), [], `${file} names a version other than ${VERSION}: update it with the release`);
+  }
+});

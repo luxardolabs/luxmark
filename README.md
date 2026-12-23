@@ -85,7 +85,7 @@ cd src && npx http-server
 
 ```bash
 # Run the newest release (no clone needed): :latest is the newest release published to GHCR.
-# To pin one, use a version from the Releases page instead, e.g. ghcr.io/luxardolabs/luxmark:2026.11.0
+# To pin one, use a version from the Releases page instead, e.g. ghcr.io/luxardolabs/luxmark:2026.12.0
 docker run -d -p 8080:8080 --name luxmark ghcr.io/luxardolabs/luxmark:latest
 
 # Or build from source
