@@ -2,6 +2,8 @@
 # records what it attacked under [slices]; luxarch's attack-surface sweep reads both.
 
 [profile]
+# users: an estimate, for the owner to correct. One writer: each document lives in one browser's storage.
+scale = { users = 1000, concurrent_writers = 1 }
 written = "2026-12-22"
 commit = "0a4cc2deebaff9879928ba3040a21c5af5cecd3f"
 crown_jewels = [
