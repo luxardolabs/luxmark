@@ -6,20 +6,20 @@
   "inert_reason": "static-web app: no Python anywhere. Dependencies are 16 CDN <script>/<link> tags in src/index.html, each pinned to an immutable version and SRI-verified \u2014 enforced by luxarch's static.external_deps_pinned + static.external_deps_integrity, which is the right altitude for a markup-declared supply chain.",
   "summary": {
     "PASS": 0,
-    "FAIL": 13,
+    "FAIL": 0,
     "XFAIL": 0,
     "INERT": 1
   },
   "deptry_drift": "",
   "image": {
-    "ref": "ghcr.io/luxardolabs/luxmark:2026.11.3",
+    "ref": "ghcr.io/luxardolabs/luxmark:2026.12.0",
     "inert": false,
     "inert_reason": "",
     "error": "",
     "not_released": [],
     "os": [
       {
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.12.0",
         "declared": "ghcr.io/luxardolabs/luxmark:{version}",
         "title": "luxmark",
         "family": "alpine",
@@ -27,138 +27,7 @@
         "eosl": false
       }
     ],
-    "vulnerable": [
-      {
-        "package": "busybox",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-124747",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r35"
-      },
-      {
-        "package": "busybox",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-140044",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r32"
-      },
-      {
-        "package": "busybox",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-38754",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r33"
-      },
-      {
-        "package": "busybox-binsh",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-124747",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r35"
-      },
-      {
-        "package": "busybox-binsh",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-140044",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r32"
-      },
-      {
-        "package": "busybox-binsh",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-38754",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r33"
-      },
-      {
-        "package": "libcrypto3",
-        "installed": "3.5.9-r1",
-        "vuln_id": "CVE-2026-107494",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "3.5.10-r0"
-      },
-      {
-        "package": "libcrypto3",
-        "installed": "3.5.9-r1",
-        "vuln_id": "CVE-2026-124709",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "3.5.9-r2"
-      },
-      {
-        "package": "libssl3",
-        "installed": "3.5.9-r1",
-        "vuln_id": "CVE-2026-107494",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "3.5.10-r0"
-      },
-      {
-        "package": "libssl3",
-        "installed": "3.5.9-r1",
-        "vuln_id": "CVE-2026-124709",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "3.5.9-r2"
-      },
-      {
-        "package": "ssl_client",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-124747",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r35"
-      },
-      {
-        "package": "ssl_client",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-140044",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r32"
-      },
-      {
-        "package": "ssl_client",
-        "installed": "1.37.0-r31",
-        "vuln_id": "CVE-2026-38754",
-        "severity": "HIGH",
-        "layer": "os",
-        "path": "",
-        "image": "ghcr.io/luxardolabs/luxmark:2026.11.3",
-        "fix": "1.37.0-r33"
-      }
-    ],
+    "vulnerable": [],
     "deferred": []
   },
   "ignore_rows": {
@@ -166,6 +35,6 @@
     "expired": [],
     "unjudged": []
   },
-  "commit": "b6d51304afb295f75177156ea55e5931308a76e5",
-  "generated_at": "2026-12-23T06:56:10Z"
+  "commit": "3f5074cde7a7be4b92097ef3a0755d4d11dd5440",
+  "generated_at": "2026-12-23T07:33:29Z"
 }
