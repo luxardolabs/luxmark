@@ -71,6 +71,8 @@ class MarkdownEditorApp {
         this.previewStale = true; // the preview does not show the editor's text yet
         this.previewPaused = false;
         this.saveStateElement = document.getElementById('save-state');
+        this.aboutButton = document.getElementById('btn-about');
+        this.dropZone = document.getElementById('drop-zone');
         this.conflictBar = document.getElementById('conflict-bar');
         this.previewBar = document.getElementById('preview-bar');
         this.settings = {
@@ -120,7 +122,7 @@ class MarkdownEditorApp {
     loadDocument() {
         this.previewPaused = this.storage.previewNeverFinished();
         this.storedText = this.storage.loadContent() || '';
-        const isNew = this.storedText.trim() === '' || this.storage.isOldWelcome(this.storedText);
+        const isNew = this.storedText.trim() === '' || this.storage.isWelcome(this.storedText);
         if (!isNew) {
             this.editor.setValue(this.storedText);
             this.editor.clearHistory(); // so undo cannot go back to the empty editor
@@ -191,10 +193,10 @@ class MarkdownEditorApp {
                 this.openFiles(files);
             }
         });
-        setupFileDrop(window, document.getElementById('drop-zone'), (files) => this.openFiles(files));
+        setupFileDrop(window, this.dropZone, (files) => this.openFiles(files));
 
         // About
-        document.getElementById('btn-about').addEventListener('click', () => this.showAbout());
+        this.aboutButton.addEventListener('click', () => this.showAbout());
         this.aboutDialog.addEventListener('click', (e) => {
             if (e.target === this.aboutDialog) {
                 this.aboutDialog.close(); // a click on the backdrop
@@ -227,6 +229,11 @@ class MarkdownEditorApp {
             }
         });
         window.addEventListener('pagehide', () => this.previewFinished(this.renderCount));
+        window.addEventListener('beforeprint', () => {
+            if (this.renderTimer !== null) {
+                this.updatePreview();
+            }
+        });
     }
 
     setupResizer() {
@@ -610,12 +617,13 @@ class MarkdownEditorApp {
 
     async downloadPDF() {
         if (!this.previewReady()) return;
-        this.showNotification('Generating PDF...');
         const filename = prompt('Enter filename:', 'document.pdf');
         if (filename) {
+            this.showNotification('Generating PDF...', 'success', null);
             const success = await this.storage.exportAsPDF(
                 this.previewElement,
-                filename.endsWith('.pdf') ? filename : filename + '.pdf'
+                filename.endsWith('.pdf') ? filename : filename + '.pdf',
+                (page, pages) => this.showNotification(`Generating PDF: page ${page} of ${pages}`, 'success', null)
             );
             if (success) {
                 this.showNotification('PDF downloaded');
@@ -671,44 +679,37 @@ class MarkdownEditorApp {
         setInterval(() => this.save(), this.settings.autoSaveInterval);
     }
 
-    showNotification(message, type = 'success') {
+    // Hides itself after `duration` ms, or stays until the next one when that is null
+    showNotification(message, type = 'success', duration = 3000) {
         const notification = this.notificationElement;
         notification.textContent = message;
         notification.className = `notification ${type} show`;
 
-        setTimeout(() => {
-            notification.classList.remove('show');
-        }, 3000);
+        clearTimeout(this.notificationTimer);
+        if (duration !== null) {
+            this.notificationTimer = setTimeout(() => notification.classList.remove('show'), duration);
+        }
     }
 
     async loadWelcomeFile() {
+        let text = '# Welcome to LuxMark! 🚀\n\nStart typing your markdown here...';
         try {
             const response = await fetch(`welcome-to-luxmark.md?t=${Date.now()}`);
             if (response.ok) {
-                const welcomeContent = await response.text();
-                if (this.editor.getValue() !== '') {
-                    return; // a file was opened, or typing began, while this loaded
-                }
-                // Not saved until it is edited, so every visit until then shows the current one
-                this.loaded = false;
-                this.showDocument(welcomeContent);
-                this.editor.clearHistory();
-                this.savedText = this.editor.getValue();
-                this.loaded = true;
-            } else {
-                // Fallback welcome message if file can't be loaded
-                this.showDocument(`# Welcome to LuxMark! 🚀
-
-Start typing your markdown here...
-
-**Tip:** Try the buttons in the toolbar to export your work!`);
+                text = await response.text();
             }
         } catch (error) {
             console.error('Failed to load welcome file:', error);
-            this.showDocument(`# Welcome to LuxMark! 🚀
-
-Start typing your markdown here...`);
         }
+        if (this.editor.getValue() !== '') {
+            return; // a file was opened, or typing began, while this loaded
+        }
+        // Not saved until it is edited, so every visit until then shows the current one
+        this.loaded = false;
+        this.showDocument(text);
+        this.editor.clearHistory();
+        this.savedText = this.editor.getValue();
+        this.loaded = true;
     }
 }
 

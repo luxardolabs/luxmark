@@ -1,8 +1,11 @@
 // Storage Module
 
-// The welcome documents of earlier releases, which saved them as if the visitor had written them. One
-// that was never edited is replaced by the current welcome document.
-const OLD_WELCOMES = new Set([2121750105, 384269026, 3947470717]);
+// Every welcome document so far, the current one last. A stored one was never edited, so the visitor
+// gets the current one. tests/storage.test.js says so when a changed one is missing here.
+const WELCOMES = new Set([2121750105, 384269026, 3947470717, 397024117]);
+
+// How long a preview mark (markPreview) can be another tab at work rather than one that hung
+const FRESH_MARK_MS = 3000;
 
 function fingerprint(text) { // 32-bit FNV-1a over UTF-16 code units
     let hash = 0x811c9dc5;
@@ -12,11 +15,48 @@ function fingerprint(text) { // 32-bit FNV-1a over UTF-16 code units
     return hash >>> 0;
 }
 
+// Where each page of a laid-out document starts and ends: a page stops above a line of text or an image
+// that would not fit whole, unless that leaves it less than half full.
+export function pageBreaks(root, pageHeight) {
+    const origin = root.getBoundingClientRect().top;
+    const boxes = [...root.querySelectorAll('img')].map((image) => image.getBoundingClientRect());
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode);
+        boxes.push(...range.getClientRects());
+    }
+    const lines = boxes.map((box) => ({ top: Math.floor(box.top - origin), bottom: Math.ceil(box.bottom - origin) }))
+        .sort((a, b) => a.top - b.top);
+
+    const height = Math.max(root.offsetHeight, 1);
+    const pages = [];
+    let from = 0; // lines before this one end above the current page
+    for (let top = 0; top < height;) {
+        let bottom = Math.min(top + pageHeight, height);
+        while (from < lines.length && lines[from].bottom <= top) {
+            from += 1;
+        }
+        for (let cut = null; cut !== bottom && bottom < height;) { // again: table cells sit side by side
+            cut = bottom;
+            for (let n = from; n < lines.length && lines[n].top < bottom; n++) {
+                if (lines[n].bottom > bottom && lines[n].top > top + pageHeight / 2) {
+                    bottom = lines[n].top;
+                }
+            }
+        }
+        pages.push({ top, bottom });
+        top = bottom;
+    }
+    return pages;
+}
+
 export class Storage {
     constructor() {
         this.storageKey = 'markdown-editor-content';
         this.settingsKey = 'markdown-editor-settings';
         this.previewKey = 'markdown-editor-preview-running';
+        this.tab = Math.random().toString(36).slice(2);
     }
 
     // Content storage
@@ -35,16 +75,16 @@ export class Storage {
         }
     }
 
-    isOldWelcome(text) {
-        return OLD_WELCOMES.has(fingerprint(text));
+    isWelcome(text) {
+        return WELCOMES.has(fingerprint(text));
     }
 
     markPreview(running) {
         try {
             if (running) {
-                localStorage.setItem(this.previewKey, '1');
-            } else {
-                localStorage.removeItem(this.previewKey);
+                localStorage.setItem(this.previewKey, `${this.tab} ${Date.now()}`);
+            } else if (localStorage.getItem(this.previewKey)?.startsWith(`${this.tab} `)) {
+                localStorage.removeItem(this.previewKey); // never another tab's mark
             }
         } catch {
             // the document could not be stored either, and that is shown
@@ -53,7 +93,9 @@ export class Storage {
 
     previewNeverFinished() {
         try {
-            return localStorage.getItem(this.previewKey) !== null;
+            const mark = localStorage.getItem(this.previewKey);
+            // A fresh mark is another tab at work, not one that hung
+            return mark !== null && !(Date.now() - Number(mark.split(' ')[1]) < FRESH_MARK_MS);
         } catch {
             return false;
         }
@@ -191,7 +233,7 @@ export class Storage {
         this.downloadBlob(blob, filename);
     }
 
-    async exportAsPDF(element, filename = 'document.pdf') {
+    async exportAsPDF(element, filename = 'document.pdf', onProgress = () => {}) {
         // Draw a copy a few A4 pages at a time. One canvas for the whole document would pass the
         // browser's size limit on a long one; iOS Safari's is the lowest, 16.7 million pixels.
         const pagesPerCanvas = 4;
@@ -206,29 +248,32 @@ export class Storage {
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF('p', 'mm', 'a4');
             const pageHeight = Math.floor((clone.offsetWidth * 297) / 210);
-            const totalHeight = Math.max(clone.offsetHeight, 1);
+            const pages = pageBreaks(clone, pageHeight);
             const page = document.createElement('canvas');
             page.width = clone.offsetWidth * scale;
             page.height = pageHeight * scale;
             const context = page.getContext('2d');
 
-            for (let y = 0; y < totalHeight; y += pageHeight * pagesPerCanvas) {
-                const height = Math.min(pageHeight * pagesPerCanvas, totalHeight - y);
+            for (let first = 0; first < pages.length; first += pagesPerCanvas) {
+                onProgress(first + 1, pages.length);
+                const slice = pages.slice(first, first + pagesPerCanvas);
+                const y = slice[0].top;
                 const canvas = await html2canvas(clone, {
                     y,
-                    height,
+                    height: slice.at(-1).bottom - y,
                     scale,
                     useCORS: true,
                     logging: false,
                     backgroundColor: '#ffffff'
                 });
-                for (let top = 0; top < height; top += pageHeight) {
-                    if (y + top > 0) {
+                for (const [index, { top, bottom }] of slice.entries()) {
+                    if (first + index > 0) {
                         pdf.addPage();
                     }
+                    const height = (bottom - top) * scale;
                     context.fillStyle = 'white';
                     context.fillRect(0, 0, page.width, page.height);
-                    context.drawImage(canvas, 0, -top * scale);
+                    context.drawImage(canvas, 0, (top - y) * scale, page.width, height, 0, 0, page.width, height);
                     // JPEG: jsPDF stores a PNG's pixels uncompressed
                     pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, (pageHeight * 210) / clone.offsetWidth);
                 }

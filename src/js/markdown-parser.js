@@ -8,18 +8,20 @@
 const BLOCK_MATH = /^ {0,3}\$\$((?:\\.|\\(?=\n)|\$(?!\$)|(?!\n[ \t]*\n)[^\\$])+?)\$\$[ \t]*(?:\n+|$)/;
 // $$ ... $$ inside a line of text
 const INLINE_DISPLAY_MATH = /^\$\$((?:\\[\s\S]|\$(?!\$)|[^\\$])+?)\$\$/;
-// $ ... $ on one line. What follows the closing $ tells a formula from two shell variables
-// ($HOME/bin:$PATH) or prices ($5-$6): a letter, digit or { only after a LaTeX command (3$\times$3).
-const INLINE_MATH = /^\$(?:((?:\\.|[^\\$\n`])+)\$(?![\w{])|(\\[a-zA-Z](?:\\.|[^\\$\n`])*)\$)/;
+const INLINE_MATH = /^\$((?:\\.|[^\\$\n`])+)\$(?=([\w{])?)/;
 const LATEX = /[\\^_{}]/;
 
-function looksLikeInlineMath(math) {
-    // As in pandoc: no space just inside the delimiters
-    if (math !== math.trim()) return false;
+// A power, a one-letter name with a short index, or a leading command: never a price, a $SHELL_NAME or
+// a file_name
+const SURELY_MATH = /^\s*\\[a-zA-Z]|\^|(?<![a-zA-Z])[a-zA-Z]_(?:[{\\]|(?:\d+|[a-zA-Z])(?![a-zA-Z0-9]))/;
+
+// `glued`: a letter, digit or { follows the closing $, as in "$HOME and $PATH" but also "$x_1$s"
+function looksLikeInlineMath(source, glued) {
+    const math = source.trim();
+    if (/^\d[\d_.,]*$/.test(math)) return false; // a number: 10_000
+    if ((glued || math !== source) && !SURELY_MATH.test(math)) return false;
     if (LATEX.test(math)) return !/^\d+(?:\.\d+)?[KMB]?\s*[-+~]?\s/i.test(math);
-    // Currency: $5, $185k-$190k, "$150k from..."
-    if (/^\d/.test(math)) return false;
-    // Without LaTeX, words are text; a single letter or an operator is math
+    if (/^\d/.test(math)) return false; // currency
     return /^[a-zA-Z]$/.test(math) || /[+\-*/=<>]/.test(math) || !/[a-zA-Z\s]/.test(math);
 }
 
@@ -68,8 +70,8 @@ const mathExtension = {
                     return { type: 'inlineMath', raw: display[0], math: display[1], display: true };
                 }
                 const inline = INLINE_MATH.exec(src);
-                const math = inline?.[1] ?? inline?.[2];
-                return math && looksLikeInlineMath(math)
+                const math = inline?.[1];
+                return math && looksLikeInlineMath(math, inline[2] !== undefined)
                     ? { type: 'inlineMath', raw: inline[0], math, display: false }
                     : undefined;
             },

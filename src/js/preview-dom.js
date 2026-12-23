@@ -5,16 +5,32 @@ export function slug(text) {
     return text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '').replace(/ /g, '-');
 }
 
+// A copy with each formula as it was written, dollar signs included
+function withMathSource(root) {
+    const copy = root.cloneNode(true);
+    for (const math of copy.querySelectorAll('[data-math]')) {
+        const source = document.createElement('span');
+        source.style.whiteSpace = 'pre'; // a line break ends a TeX comment
+        source.textContent = math.dataset.math;
+        math.replaceWith(source);
+    }
+    return copy;
+}
+
 // Gives every heading an id, and points the document's own #links at them. The prefix keeps a heading
 // called "Preview" or "Notification" from taking an id the app or its styles use.
 export function linkHeadings(root) {
     const ids = new Map();
+    const repeats = new Map(); // the last number given to each repeated heading
     for (const heading of root.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        const base = slug(heading.textContent);
+        const base = slug(withMathSource(heading).textContent);
         let name = base;
-        for (let n = 1; ids.has(name); n++) {
+        let n = repeats.get(base) ?? 0;
+        while (ids.has(name)) {
+            n += 1;
             name = `${base}-${n}`;
         }
+        repeats.set(base, n);
         heading.id ||= `user-content-${name}`;
         ids.set(name, heading.id);
     }
@@ -37,13 +53,16 @@ export function linkHeadings(root) {
 export function mathAsMarkup(preview) {
     const copy = preview.cloneNode(true);
     copy.querySelectorAll('.katex-html').forEach((element) => element.remove());
+    // The sanitizer drops the tags around KaTeX's copy of the source but leaves its text, which Firefox shows
+    for (const math of copy.querySelectorAll('math')) {
+        [...math.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).forEach((node) => node.remove());
+    }
     return copy.innerHTML;
 }
 
-// For plain text and chat apps: the formula as it was written, dollar signs included
+// For plain text and chat apps
 export function mathAsSource(preview) {
-    const copy = preview.cloneNode(true);
-    copy.querySelectorAll('[data-math]').forEach((element) => element.replaceWith(element.dataset.math));
+    const copy = withMathSource(preview);
     copy.removeAttribute('id');
     copy.classList.add('pdf-page'); // innerText needs a layout, so it is drawn off-screen
     document.body.appendChild(copy);

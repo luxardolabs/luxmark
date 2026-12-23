@@ -77,6 +77,38 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       await until(async () => await store.get(RUNNING) === null, 'the finished preview takes its mark off');
     });
 
+    scenario('another tab at work is not a hung preview, and closing one keeps the mark of a hung one', async ({ store, tab }) => {
+      await store.set(`other ${Date.now()}`, RUNNING);
+      const healthy = await tab();
+      assert.ok(!await healthy.page.isVisible('#preview-bar'));
+      await store.set('hung 1000', RUNNING);
+      await healthy.leave();
+      await new Promise((done) => { setTimeout(done, 300); });
+      assert.equal(await store.get(RUNNING), 'hung 1000');
+    });
+
+    scenario('text typed while the welcome document fails to load is kept', async ({ context, store, tab }) => {
+      await context.route('**/welcome-to-luxmark.md*', async (route) => {
+        await new Promise((done) => { setTimeout(done, 1500); });
+        await route.fulfill({ status: 503, body: '' });
+      });
+      const typing = await tab();
+      await typing.type('my important notes');
+      await typing.page.waitForTimeout(2000);
+      assert.equal(await typing.text(), 'my important notes');
+      assert.equal(await store.get(), 'my important notes');
+      await typing.type('');
+      const idle = await tab();
+      await until(async () => /Welcome/.test(await idle.text()), 'the short welcome shows');
+      assert.equal(await store.get(), '', 'the stand-in is not saved');
+    }, { stored: null });
+
+    scenario('ids in a stored document do not take over the app', async ({ tab }) => {
+      const { page } = await tab();
+      await page.click('footer #btn-about');
+      assert.ok(await page.isVisible('#about-dialog'));
+    }, { stored: '<span id="btn-about">x</span><span id="drop-zone">y</span><span id="save-state">z</span>' });
+
     scenario('a preview that takes seconds pauses, and the document is saved', async ({ store, tab }) => {
       const { page, type } = await tab();
       assert.ok(await page.isVisible('#preview-bar'));
@@ -137,6 +169,54 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       const math = await page.evaluate(() => ({ count: document.querySelectorAll('#preview .katex').length, errors: document.querySelectorAll('#preview .katex-error').length, rows: document.querySelectorAll('#preview mtable mtr').length, text: document.querySelector('#preview').textContent }));
       assert.deepEqual([math.count, math.errors, math.rows], [5, 0, 2]);
       assert.doesNotMatch(math.text, /amp;|<br>/);
+      let shown = 0;
+      const formulas = async (text) => {
+        shown += 1;
+        await type(`${text}\n\nshown ${shown}`);
+        await until(async () => (await page.textContent('#preview')).includes(`shown ${shown}`), 'the preview catches up');
+        return page.locator('#preview .katex').count();
+      };
+      assert.equal(await formulas('$ x^2 $, $x_1$s, $x^2$_a_, 3$\\times$3'), 4);
+      assert.equal(await formulas('$HOME/bin:$PATH, $MY_VAR,$OTHER, $5 and $6, $5-$6, $10_000$, "$ ls a_file $"'), 0);
+    });
+
+    scenario('thousands of headings with one name stay quick', async ({ tab }) => {
+      const { page, type } = await tab();
+      await type('### Fixed\n\n'.repeat(10000));
+      const spent = await page.evaluate(async () => {
+        const { linkHeadings } = await import('/js/preview-dom.js');
+        const copy = document.getElementById('preview').cloneNode(true);
+        copy.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+        const started = performance.now();
+        linkHeadings(copy);
+        return performance.now() - started;
+      });
+      assert.ok(spent < 2000, `${Math.round(spent)} ms`);
+    });
+
+    scenario('no page of a PDF cuts a line of text, and wide tables fit', async ({ tab }) => {
+      const { page, type } = await tab();
+      await type(`${'a line of text\n\n'.repeat(200)}| ${'averyveryverylongcolumnname | '.repeat(12)}\n| ${'--- | '.repeat(12)}\n| ${'averyveryverylongvalue | '.repeat(12)}`);
+      const seen = await page.evaluate(async () => {
+        const { pageBreaks } = await import('/js/storage.js');
+        const copy = document.getElementById('preview').cloneNode(true);
+        copy.classList.add('pdf-page');
+        copy.removeAttribute('id');
+        document.body.append(copy);
+        const pages = pageBreaks(copy, 1131);
+        const origin = copy.getBoundingClientRect().top;
+        const cut = [...copy.querySelectorAll('p')].filter((p) => pages.some(({ bottom }) => {
+          const range = document.createRange();
+          range.selectNodeContents(p); // the letters, not the space the line height adds around them
+          const box = range.getBoundingClientRect();
+          return box.top - origin < bottom - 1 && box.bottom - origin > bottom + 1;
+        })).length;
+        const whole = pages.every(({ top }, n) => top === (n ? pages[n - 1].bottom : 0)) && pages.at(-1).bottom === copy.offsetHeight;
+        const wide = copy.querySelector('table').getBoundingClientRect().right > copy.getBoundingClientRect().right;
+        copy.remove();
+        return { cut, whole, wide, tallest: Math.max(...pages.map(({ top, bottom }) => bottom - top)) <= 1131 };
+      });
+      assert.deepEqual(seen, { cut: 0, whole: true, wide: false, tallest: true });
     });
 
     scenario('dollar signs in ordinary text are left alone', async ({ tab }) => {
@@ -159,11 +239,14 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
 
     scenario('the HTML and TXT exports carry each formula once', async ({ tab }) => {
       const { type, download } = await tab();
-      await type('Area is $x^2$ here.');
+      await type('## The $x^2$ term\n\nArea is $x^2$ here. [l](#the-x2-term)\n\n$$\na % note\n+ b\n$$');
       const html = String(await download('#btn-download-html'));
       assert.match(html, /<math/);
-      assert.doesNotMatch(html, /katex-html/);
-      assert.match(String(await download('#btn-download-txt')), /Area is \$x\^2\$ here\./);
+      assert.doesNotMatch(html, /katex-html|<\/mrow>[^<]+<\/math>/);
+      assert.match(html, /<a href="#user-content-the-x2-term"/);
+      const text = String(await download('#btn-download-txt'));
+      assert.match(text, /Area is \$x\^2\$ here\./);
+      assert.match(text, /a % note\n\+ b/);
     });
 
     scenario('printing lays out the whole document', async ({ tab }) => {
@@ -173,7 +256,22 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       assert.ok(height > 8000, `only ${height}px would reach the paper`);
       assert.ok(!await page.isVisible('.header'));
+      await page.evaluate(() => { document.getElementById('conflict-bar').hidden = false; });
+      assert.ok(!await page.isVisible('#conflict-bar'));
     });
+
+    scenario('printing right after an edit prints the edit', async ({ tab }) => {
+      const { page } = await tab();
+      const printed = await page.evaluate(() => {
+        const { CodeMirror } = document.querySelector('.CodeMirror');
+        CodeMirror.setValue('slow one'); // the clock below makes every render count as 200 ms
+        CodeMirror.setValue('the edit');
+        const before = document.getElementById('preview').textContent;
+        window.dispatchEvent(new Event('beforeprint'));
+        return [before.includes('the edit'), document.getElementById('preview').textContent.includes('the edit')];
+      });
+      assert.deepEqual(printed, [false, true]);
+    }, { init: () => { let now = 0; performance.now = () => { now += 200; return now; }; } });
 
     scenario('a PDF of a task list in the dark theme is small, and nothing is left in the page', async ({ csp, tab }) => {
       const { page, type, download } = await tab();

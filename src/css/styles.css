@@ -563,7 +563,7 @@ button svg {
 
 /* Print Styles */
 @media print {
-    .header, .status-bar, .resizer, .editor-pane, .drop-zone, .notification, .about-dialog {
+    .header, .status-bar, .resizer, .editor-pane, .drop-zone, .notification, .about-dialog, #conflict-bar {
         display: none;
     }
 
@@ -588,6 +588,10 @@ button svg {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
+
+    .markdown-body td, .markdown-body th {
+        overflow-wrap: anywhere;
+    }
 }
 
 /* The copy of the document the PDF export draws: laid out off-screen, long code lines wrapped */
@@ -603,6 +607,10 @@ button svg {
 
 .pdf-page pre {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.pdf-page td, .pdf-page th {
     overflow-wrap: anywhere;
 }
 
