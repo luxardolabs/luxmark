@@ -78,3 +78,6 @@ CLAUDE.local.md
 
 # Claude Code hook session state (luxarch --emit hooks)
 .claude/.adversarial-rounds.json
+
+# Reproductions of an audit run: one machine's cache, deleted once its findings are fixed
+/.adversarial-audit/

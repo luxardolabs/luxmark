@@ -610,7 +610,7 @@ test('every file .gitignore ignores is kept out of the image\'s build context, a
   // `git status` never lists an ignored file, so the clean-tree refusal cannot see one; only
   // .dockerignore keeps it out of the image (a stray src/js/notes.tmp was served by a real build).
   const ignored = readFileSync(join(root, '.gitignore'), 'utf8').split('\n').map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#') && !l.startsWith('!') && !l.includes('/'));
+    .filter((l) => l && !l.startsWith('#') && !l.startsWith('!') && !l.slice(0, -1).includes('/'));
   const docker = new Set(readFileSync(join(root, '.dockerignore'), 'utf8').split('\n').map((l) => l.trim()));
   const missing = ignored.filter((p) => !docker.has(`**/${p}`));
   assert.deepEqual(missing, [], 'add **/<pattern> to .dockerignore');
@@ -702,6 +702,26 @@ test('the build context holds only the docker/ files the Dockerfile copies', () 
   const problems = dockerAllowlistProblems(readFileSync(join(root, '.dockerignore'), 'utf8'),
     readFileSync(join(root, 'Dockerfile'), 'utf8'), isDir);
   assert.deepEqual(problems, []);
+});
+
+test('src/ reaches the build context as a list of single files, holding every file the page loads', () => {
+  // The Dockerfile copies src/css/, src/js/ and src/images/ whole, so a glob here lets a stray
+  // `src/js/app (copy).js` into the image, and a module missing here is a 404 in it.
+  const lines = readFileSync(join(root, '.dockerignore'), 'utf8').split('\n').map((l) => l.trim());
+  assert.ok(lines.includes('src/**'), 'exclude src/** in .dockerignore');
+  const allowed = lines.filter((l) => l.startsWith('!src/')).map((l) => l.slice(1));
+  for (const p of allowed) {
+    assert.ok(!/[*?[]/.test(p) && statSync(join(root, p)).isFile(), `${p}: not one file`);
+  }
+  const page = readFileSync(join(root, 'src/index.html'), 'utf8');
+  const needed = new Set(['src/index.html', 'src/welcome-to-luxmark.md']);
+  for (const m of page.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:)([^"]+)"/g)) needed.add(`src/${m[1].split('?')[0]}`);
+  for (const f of needed) {
+    if (!f.endsWith('.js')) continue;
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/from '\.\/([^']+)'/g)) needed.add(`src/js/${m[1]}`);
+  }
+  assert.ok([...needed].filter((f) => f.endsWith('.js')).length >= 5, 'found the modules');
+  assert.deepEqual([...needed].filter((f) => !allowed.includes(f)), [], 'add these to .dockerignore');
 });
 
 const anyPush = (calls) => builds(calls).concat(promotions(calls), pushes(calls));

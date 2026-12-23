@@ -38,3 +38,17 @@ test('index.html has no inline script the tightened policy would block', () => {
   }
   assert.doesNotMatch(indexHtml, /\son[a-z]+\s*=\s*["']/i, 'index.html carries an inline event handler');
 });
+
+test('script-src names exactly the scripts the page loads', () => {
+  // A whole CDN host would let injected markup load anything anyone has published there.
+  const allowed = scriptSrc().split(/\s+/).slice(1).filter((source) => source !== "'self'").sort();
+  const loaded = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="(https:[^"]+)"/g)].map((m) => m[1]).sort();
+  assert.ok(loaded.length > 0);
+  assert.deepEqual(allowed, loaded);
+});
+
+test('the directives default-src does not cover are closed', () => {
+  for (const directive of ["object-src 'none'", "frame-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
+    assert.ok(nginxConf.includes(`${directive};`), directive);
+  }
+});

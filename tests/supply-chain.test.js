@@ -1,11 +1,9 @@
 // luxmark's test suite — Node's built-in test runner (`node:test`), no npm install, no build step,
 // matching how this repo ships.
 //
-// WHAT THESE TESTS ARE FOR, and what they deliberately are not:
-//
-// luxmark renders in a browser, so the rendering path (marked -> KaTeX -> DOMPurify -> innerHTML)
-// cannot be honestly verified without one. These tests therefore lock the properties that ARE
-// checkable from the files, and those happen to be the ones that bite silently:
+// luxmark renders in a browser, so the rendering path (marked -> KaTeX -> DOMPurify -> innerHTML) is
+// tested in one (tests/browser/). These tests lock the properties the files alone show, which fail
+// silently:
 //
 //   * every third-party script the page executes is pinned to an immutable version and carries an
 //     SRI hash, so a CDN cannot change the code running in a visitor's browser
@@ -13,8 +11,7 @@
 //   * the declared JS globals still match the script tags they describe
 //
 // Each of those was broken or absent before the guards were wired, and each fails silently — nothing
-// at runtime tells you the hash went missing. Rendering, by contrast, breaks visibly the moment you
-// open the page.
+// at runtime tells you the hash went missing.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -44,13 +41,8 @@ function externalTags() {
   return out;
 }
 
-// Google Fonts' css2 endpoint returns a UA-specific stylesheet, so it can carry neither a version
-// nor a stable hash by construction. Excluded here for the same reason the guard excludes it.
-const uaVariant = (url) => url.includes('fonts.googleapis.com');
-
 test('every external dependency is pinned to an immutable version', () => {
   const unpinned = externalTags()
-    .filter(({ url }) => !uaVariant(url))
     .filter(({ url }) => !/@\d[\w.+-]*|\/v?\d+\.\d+[\w.+-]*\//.test(url))
     .map(({ url }) => url);
   assert.deepEqual(
@@ -65,7 +57,6 @@ test('every external dependency carries an SRI hash AND crossorigin', () => {
   // Both halves matter: SRI is not enforced on a cross-origin request without `crossorigin`, so a
   // hash on its own is decorative.
   const bad = externalTags()
-    .filter(({ url }) => !uaVariant(url))
     .filter(({ attrs }) => !/integrity\s*=\s*"sha\d{3}-/i.test(attrs) || !/\bcrossorigin\b/i.test(attrs))
     .map(({ url }) => url);
   assert.deepEqual(bad, [], 'without enforced SRI a compromised CDN response executes unnoticed');
@@ -107,4 +98,16 @@ test('declared JS globals match the scripts the page actually loads', () => {
   }
   // DOMPurify is only a global because index.html loads it — keep the two in step.
   assert.match(html, /dompurify@/, 'DOMPurify is declared as a global but not loaded by the page');
+});
+
+test('the favicon is an image', () => {
+  const icon = readFileSync(join(root, 'src/favicon.ico'));
+  assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0], 'not an .ico file');
+});
+
+test('the preview and the exports forbid what lets a document act on the app', () => {
+  const forbidden = (appJs.match(/FORBID_ATTR:\s*\[([^\]]*)\]/) || [, ''])[1];
+  for (const attribute of ['popover', 'popovertarget', 'popovertargetaction', 'for']) {
+    assert.ok(forbidden.includes(`'${attribute}'`), attribute);
+  }
 });

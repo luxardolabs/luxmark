@@ -103,3 +103,12 @@ test('the golden comparison fails on every shape a reviewer could miss', () => {
   assert.equal(same(nginxConf, nginxConf.replace('    # Version endpoint', '    # Version endpoint, reworded')), true, 'a comment edit is not a config change');
 });
 
+test('nginx blocks hidden files before any other regex location can serve one', () => {
+  const regexes = [...nginxConf.matchAll(/^\s*location\s+~\*?\s+(\S+)/gm)].map((m) => m[1]);
+  assert.equal(regexes[0], '/\\.', 'nginx takes the first regex location that matches');
+});
+
+test('a missing file is a 404, and every file is checked for a new version on each visit', () => {
+  assert.match(live(nginxConf), /location \/ \{\n\s*try_files \$uri \$uri\/ =404;\n/);
+  assert.match(live(nginxConf), /^ {4}add_header Cache-Control "no-cache" always;$/m);
+});

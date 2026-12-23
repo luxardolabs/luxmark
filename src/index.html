@@ -8,10 +8,10 @@
     <meta name="author" content="Luxardo Labs">
     <link rel="icon" href="favicon.ico" type="image/x-icon">
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Poppins, one of the preview fonts -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.1/400.css" integrity="sha384-JO5z+PAALX7Of3JpenUPCXDK+ydTWGQph/+Hhg2Ec84Gtf+na/6mI2SEOn4YyRAW" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.1/600.css" integrity="sha384-o9CfO4P26vqm3loSjHgc/1MkDoxd/GNtga9j4cYmjhY6E92o/t0ZHq4wYXgORnOF" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.1/700.css" integrity="sha384-IjoWVK8fmcwJvwwg+VOYlU+VEMLvHV8DB8wzYLCPk2QffI01MxZqEVjFV+CiFoIC" crossorigin="anonymous">
 
     <!-- External Libraries -->
     <!-- Sanitizer: marked is NOT a sanitizer (it dropped its `sanitize` option and
@@ -24,7 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
-    
+
     <!-- CodeMirror -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/monokai.min.css" integrity="sha384-05WuhgjXiqmZzcQ3vQRQ39HN356Yqb+SnhvELzFtpwS5b2IlqE8QsOO5LCSJ2znj" crossorigin="anonymous">
@@ -32,7 +32,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js" integrity="sha384-nPWqI+4+e+SwcpI6LVYBpaQd+zIZIQgC6lN7Gep8MJQr5DdmMGtWV8qJQgcyODcF" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/continuelist.min.js" integrity="sha384-ew54Ry5+wy74QeO2dHPrrhU+KDKvd1D6yOI2/K31tuA7IuzhvUpPqDNbqSR1UEWM" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js" integrity="sha384-hcxaXyAtJ30s2NeDu1OHWsQRiHiWuYLTbI596+YFb+f2pFhzO0mDuahZziRPPDxg" crossorigin="anonymous"></script>
-    
+
     <!-- Styles -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" integrity="sha384-eFTL69TLRZTkNfYZOLM+G04821K1qZao/4QLJbet1pP4tcF+fdXq/9CdqAbWRl/L" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous">
@@ -135,29 +135,40 @@
                 </button>
             </div>
         </header>
-        
+
+        <div id="conflict-bar" class="notice-bar" role="alert" hidden>
+            <span>This document was changed in another tab.</span>
+            <button id="btn-use-other">Show the other tab's version</button>
+            <button id="btn-keep-mine">Keep this version</button>
+        </div>
+        <div id="preview-bar" class="notice-bar" role="status" hidden>
+            <span>The preview is off: it did not finish the last time this document was open.</span>
+            <button id="btn-show-preview">Show the preview</button>
+        </div>
+
         <main class="container">
             <div class="editor-pane">
                 <textarea id="editor-textarea" placeholder="Type your markdown here..."></textarea>
             </div>
-            
+
             <div class="resizer" id="resizer"></div>
-            
+
             <div class="preview-pane">
                 <div id="preview" class="markdown-body"></div>
             </div>
         </main>
-        
+
         <footer class="status-bar">
             <span id="word-count">0 words</span>
             <span class="separator">|</span>
             <span id="char-count">0 characters</span>
             <span class="separator">|</span>
             <span id="line-count">1 line</span>
+            <span id="save-state" class="save-state" role="status" hidden></span>
             <button id="btn-about" class="status-about" title="Version, links and license" aria-haspopup="dialog">LuxMark by Luxardo Labs · About</button>
         </footer>
     </div>
-    
+
     <!-- Landing zone, shown while a file is dragged over the window -->
     <div id="drop-zone" class="drop-zone" aria-hidden="true">
         <div class="drop-zone-message">Drop your markdown file to open it</div>
@@ -186,7 +197,7 @@
 
     <!-- Notification -->
     <div id="notification" class="notification"></div>
-    
+
     <!-- JavaScript Modules -->
     <script type="module" src="js/app.js"></script>
 </body>

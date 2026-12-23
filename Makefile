@@ -2219,9 +2219,20 @@ smoke: ## Probe the deployed dev stack: build commit, static asset, forged Host 
 	@$(if $(value smoke_browser_block),$(if $(filter undefined,$(origin IB_AMBIENT_DOCKER_HOST)),,$(if $(IB_AMBIENT_DOCKER_HOST),DOCKER_HOST=$(call sq,$(IB_AMBIENT_DOCKER_HOST)),env -u DOCKER_HOST) )$(MAKE) --no-print-directory smoke-browser,:)
 
 .PHONY: test
-test: ## Run the test suite (node:test, in docker — no npm install, no build step)
+test: test-browser ## Run the test suite (node:test, in docker — no npm install, no build step)
 	@echo '$(BLUE)Running the luxmark test suite...$(NC)'
 	docker run --rm -v "$(CURDIR)":/w -w /w node:24 node --test 'tests/*.test.js'
+
+# The app in Chromium, Firefox and WebKit. The kit (playwright-core and the page's CDN files, checked
+# against the hashes in index.html) is fetched once into a docker volume; the tests run with no network.
+PLAYWRIGHT_VERSION := 1.57.0
+PLAYWRIGHT_IMAGE   := mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble
+BROWSER_KIT        := luxmark-browser-kit-$(PLAYWRIGHT_VERSION)
+
+.PHONY: test-browser
+test-browser: ## Run the browser tests (three browsers, no network)
+	docker run --rm -v $(BROWSER_KIT):/kit -v "$(CURDIR)":/w:ro $(PLAYWRIGHT_IMAGE) sh /w/tests/browser/kit.sh $(PLAYWRIGHT_VERSION)
+	docker run --rm --network none --ipc=host -v $(BROWSER_KIT):/kit:ro -v "$(CURDIR)":/w:ro $(PLAYWRIGHT_IMAGE) node --test /w/tests/browser/app.mjs
 
 .PHONY: serve
 serve: ## Run the container locally on :8080 (was `make test` — that name now runs the SUITE)

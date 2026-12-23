@@ -18,7 +18,8 @@ export function looksLikeMarkdown({ name, type }) {
     return type === '' || TEXT_TYPES.has(type);
 }
 
-export function decodeText(bytes) {
+// The text of the file, or null for a binary. onWarning gets a message when some of it was guessed.
+export function decodeText(bytes, onWarning = () => {}) {
     // Windows editors save "Unicode" as UTF-16 with a byte order mark.
     if (bytes[0] === 0xff && bytes[1] === 0xfe) {
         return new TextDecoder('utf-16le').decode(bytes);
@@ -32,6 +33,16 @@ export function decodeText(bytes) {
     try {
         return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
+        // Not clean UTF-8. If more characters decode than fail, it is UTF-8 with some damage: keep
+        // the good ones. Otherwise it is an older one-byte encoding, most often Windows-1252.
+        const text = new TextDecoder('utf-8').decode(bytes);
+        const damaged = text.match(/\uFFFD/g).length;
+        const multibyte = text.match(/[^\0-\x7F\uFFFD]/gu)?.length ?? 0;
+        if (multibyte > damaged) {
+            onWarning(`${damaged} damaged character${damaged === 1 ? '' : 's'} shown as \uFFFD`);
+            return text;
+        }
+        onWarning('It is not UTF-8, so it was read as Windows-1252: check accented letters');
         return new TextDecoder('windows-1252').decode(bytes);
     }
 }
@@ -56,11 +67,12 @@ export async function readDocument(files) {
         throw new FileOpenError(`${file.name} could not be read`);
     }
 
-    const text = decodeText(bytes);
+    let warning;
+    const text = decodeText(bytes, (message) => { warning = message; });
     if (text === null) {
         throw new FileOpenError(`${file.name} is not a text file`);
     }
-    return { name: file.name, text };
+    return { name: file.name, text, ...(warning && { warning }) };
 }
 
 // Calls onFiles with the files dropped anywhere on `target` (the window), and shows `overlay` while

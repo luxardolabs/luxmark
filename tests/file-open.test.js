@@ -107,3 +107,14 @@ test('dragged text is left to the editor', () => {
   assert.deepEqual(w.opened, []);
   assert.equal(w.reachedPage(), 3);
 });
+
+test('a guessed or damaged encoding comes with a warning; clean text has none', async () => {
+  const damaged = new Uint8Array([...new TextEncoder().encode('café 你好 '), 0xff]);
+  const kept = await readDocument([new File([damaged], 'a.md')]);
+  assert.equal(kept.text, 'café 你好 \uFFFD');
+  assert.match(kept.warning, /1 damaged character /);
+  const old = await readDocument([new File([Uint8Array.of(0x63, 0x61, 0x66, 0xe9)], 'a.md')]);
+  assert.equal(old.text, 'café');
+  assert.match(old.warning, /Windows-1252/);
+  assert.equal((await readDocument([new File(['café'], 'a.md')])).warning, undefined);
+});

@@ -42,6 +42,19 @@ COPY src/js/ /usr/share/nginx/html/js/
 COPY src/images/ /usr/share/nginx/html/images/
 COPY src/welcome-to-luxmark.md /usr/share/nginx/html/
 
+# Name every script and stylesheet by content (?v=<hash>), so a browser or proxy that keeps files for
+# long still fetches the new ones after a release. One module left unstamped would load twice.
+RUN set -e; cd /usr/share/nginx/html; \
+    v=$(cat css/*.css js/*.js | sha256sum | cut -c1-12); \
+    sed -i -E "s#(href=\"css/[^\"?]+\.css|src=\"js/[^\"?]+\.js)\"#\1?v=$v\"#" index.html; \
+    sed -i -E "s#(from '\./[^'?]+\.js)'#\1?v=$v'#" js/*.js; \
+    if grep -nE "(href=\"css/|src=\"js/)[^\"?]*\"" index.html || grep -nE "(from|import) *\(?['\"]\./[^'\"?]*['\"]" js/*.js; then \
+        echo "REFUSING: the URLs above carry no ?v= stamp"; exit 1; fi
+
+# version.json is JSON written by hand, so a build argument may hold no quote or backslash
+RUN case "${BUILD_VERSION}${BUILD_COMMIT}${BUILD_TIMESTAMP}" in *[!A-Za-z0-9._:+-]*) \
+        echo "REFUSING: BUILD_VERSION, BUILD_COMMIT and BUILD_TIMESTAMP take letters, digits and . _ : + - only"; exit 1;; esac
+
 # Create version file with build information
 RUN echo "{ \
   \"app\": \"luxmark\", \

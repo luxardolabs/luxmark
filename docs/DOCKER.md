@@ -52,6 +52,10 @@ server {
 }
 ```
 
+nginx looks `luxmark` up once, when it starts. After you recreate the container, run `nginx -s reload` in the proxy so it finds the new address.
+
+The scripts and stylesheets carry a `?v=` that changes with their content, so the proxy may cache them for as long as you like. Do not cache `/` or `/index.html`.
+
 ### Traefik
 
 ```yaml
@@ -63,6 +67,7 @@ services:
       - "traefik.http.routers.luxmark.rule=Host(`luxmark.yourdomain.com`)"
       - "traefik.http.routers.luxmark.tls=true"
       - "traefik.http.routers.luxmark.tls.certresolver=letsencrypt"
+      - "traefik.http.services.luxmark.loadbalancer.server.port=8080"   # the image also declares its base's port 80, where nothing listens
     networks:
       - traefik
 
@@ -87,9 +92,9 @@ The Docker image includes:
 
 - **Alpine Linux base** — minimal attack surface (~25MB total image)
 - **Non-root nginx user** — reduced privileges
-- **Read-only filesystem** — with tmpfs for cache directories
 - **Security headers** — CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy
-- **No new privileges** flag — prevents privilege escalation
+
+compose.yml adds a read-only filesystem (with tmpfs for the cache directories), the no-new-privileges flag and CPU and memory limits. A plain `docker run` has none of them unless you pass `--read-only --tmpfs /tmp --tmpfs /var/cache/nginx --tmpfs /var/run --security-opt no-new-privileges`.
 
 ## Customization
 

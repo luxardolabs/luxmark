@@ -28,7 +28,7 @@ ______________________________________________________________________
 - **Open a File** — drop a markdown or text file (up to 2 MB) anywhere on the window, or use the Open button; the file is read in your browser and never uploaded
 - **Syntax Highlighting** — CodeMirror with markdown mode
 - **Keyboard Shortcuts** — `Ctrl/Cmd+B` bold, `Ctrl/Cmd+I` italic
-- **Auto-Save** — saves to localStorage every 30 seconds
+- **Auto-Save** — saves to localStorage as you type, and says so on screen when it cannot. If the document changes in another tab, you choose which version to keep
 - **Resizable Panes** — drag the divider to adjust editor/preview ratio
 - **Word/Character/Line Count** — document statistics in the status bar
 - **Font Selector** — choose preview font (System Sans, Poppins, Georgia, Courier New, and more)
@@ -38,7 +38,7 @@ ______________________________________________________________________
 ### Markdown Support
 
 - **GitHub Flavored Markdown (GFM)** — tables, strikethrough, task lists
-- **Math Equations** — LaTeX via KaTeX (`$E=mc^2$` and `$$...$$` blocks)
+- **Math Equations** — LaTeX via KaTeX (`$E=mc^2$` and `$$...$$` blocks; write a literal dollar as `\$` where it could be read as math)
 - **Footnotes** — academic-style references with `[^1]` syntax
 - **Syntax Highlighting** — code blocks with language detection via Highlight.js
 - **HTML Support** — embed custom HTML directly (scripts, `<style>` and `<form>` are removed)

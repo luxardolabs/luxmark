@@ -1,17 +1,60 @@
 // Storage Module
+
+// The welcome documents of earlier releases, which saved them as if the visitor had written them. One
+// that was never edited is replaced by the current welcome document.
+const OLD_WELCOMES = new Set([2121750105, 384269026, 3947470717]);
+
+function fingerprint(text) { // 32-bit FNV-1a over UTF-16 code units
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+        hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    }
+    return hash >>> 0;
+}
+
 export class Storage {
     constructor() {
         this.storageKey = 'markdown-editor-content';
         this.settingsKey = 'markdown-editor-settings';
+        this.previewKey = 'markdown-editor-preview-running';
     }
 
     // Content storage
-    saveContent(content) {
+    // Writes only over the text this tab last saw there: 'saved', 'conflict' or 'failed'
+    saveContent(content, expected) {
         try {
+            const now = localStorage.getItem(this.storageKey) || '';
+            if (now !== expected && now !== content) {
+                return 'conflict';
+            }
             localStorage.setItem(this.storageKey, content);
-            return true;
+            return 'saved';
         } catch (e) {
             console.error('Failed to save content:', e);
+            return 'failed';
+        }
+    }
+
+    isOldWelcome(text) {
+        return OLD_WELCOMES.has(fingerprint(text));
+    }
+
+    markPreview(running) {
+        try {
+            if (running) {
+                localStorage.setItem(this.previewKey, '1');
+            } else {
+                localStorage.removeItem(this.previewKey);
+            }
+        } catch {
+            // the document could not be stored either, and that is shown
+        }
+    }
+
+    previewNeverFinished() {
+        try {
+            return localStorage.getItem(this.previewKey) !== null;
+        } catch {
             return false;
         }
     }
@@ -143,76 +186,63 @@ export class Storage {
     </article>
 </body>
 </html>`;
-        
+
         const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
         this.downloadBlob(blob, filename);
     }
 
     async exportAsPDF(element, filename = 'document.pdf') {
+        // Draw a copy a few A4 pages at a time. One canvas for the whole document would pass the
+        // browser's size limit on a long one; iOS Safari's is the lowest, 16.7 million pixels.
+        const pagesPerCanvas = 4;
+        const scale = 2;
+        const clone = element.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.classList.add('pdf-page');
+        clone.style.maxWidth = 'none';
+        document.body.appendChild(clone);
+
         try {
-            // Use jsPDF with html2canvas
             const { jsPDF } = window.jspdf;
-            
-            // Clone the element to avoid modifying the original
-            const clone = element.cloneNode(true);
-            clone.style.width = '800px';
-            clone.style.padding = '20px';
-            clone.style.background = 'white';
-            
-            // Temporarily add to body for rendering
-            document.body.appendChild(clone);
-            
-            const canvas = await html2canvas(clone, {
-                scale: 2,
-                useCORS: true,
-                logging: false,
-                backgroundColor: '#ffffff'
-            });
-            
-            // Remove clone
-            document.body.removeChild(clone);
-            
-            // Calculate dimensions
-            const imgWidth = 210; // A4 width in mm
-            const pageHeight = 297; // A4 height in mm
-            const imgHeight = (canvas.height * imgWidth) / canvas.width;
-            let heightLeft = imgHeight;
-            
             const pdf = new jsPDF('p', 'mm', 'a4');
-            let position = 0;
-            
-            // Add first page
-            pdf.addImage(
-                canvas.toDataURL('image/png'),
-                'PNG',
-                0,
-                position,
-                imgWidth,
-                imgHeight
-            );
-            
-            heightLeft -= pageHeight;
-            
-            // Add additional pages if needed
-            while (heightLeft > 0) {
-                position = heightLeft - imgHeight;
-                pdf.addPage();
-                pdf.addImage(
-                    canvas.toDataURL('image/png'),
-                    'PNG',
-                    0,
-                    position,
-                    imgWidth,
-                    imgHeight
-                );
-                heightLeft -= pageHeight;
+            const pageHeight = Math.floor((clone.offsetWidth * 297) / 210);
+            const totalHeight = Math.max(clone.offsetHeight, 1);
+            const page = document.createElement('canvas');
+            page.width = clone.offsetWidth * scale;
+            page.height = pageHeight * scale;
+            const context = page.getContext('2d');
+
+            for (let y = 0; y < totalHeight; y += pageHeight * pagesPerCanvas) {
+                const height = Math.min(pageHeight * pagesPerCanvas, totalHeight - y);
+                const canvas = await html2canvas(clone, {
+                    y,
+                    height,
+                    scale,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff'
+                });
+                for (let top = 0; top < height; top += pageHeight) {
+                    if (y + top > 0) {
+                        pdf.addPage();
+                    }
+                    context.fillStyle = 'white';
+                    context.fillRect(0, 0, page.width, page.height);
+                    context.drawImage(canvas, 0, -top * scale);
+                    // JPEG: jsPDF stores a PNG's pixels uncompressed
+                    pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, (pageHeight * 210) / clone.offsetWidth);
+                }
             }
-            
+
             pdf.save(filename);
             return true;
         } catch (error) {
             console.error('PDF export failed:', error);
+            // html2canvas leaves its own copy of the page behind when it fails
+            document.querySelectorAll('.html2canvas-container').forEach((frame) => frame.remove());
             return false;
+        } finally {
+            clone.remove();
         }
     }
 

@@ -2,7 +2,49 @@
 import { Editor } from './editor.js';
 import { FileOpenError, readDocument, setupFileDrop } from './file-open.js';
 import { MarkdownParser } from './markdown-parser.js';
+import { linkHeadings, mathAsMarkup, mathAsSource } from './preview-dom.js';
 import { Storage } from './storage.js';
+
+const UNSAVED_REASON = {
+    failed: 'Not saved: this browser refused to store the document. Download it to keep it.',
+    conflict: 'Not saved: this document was changed in another tab.',
+};
+
+// A preview slower than FAST_RENDER_MS waits for a pause in typing; one slower than SLOW_RENDER_MS
+// turns itself off, since every keystroke would freeze the editor that long.
+const FAST_RENDER_MS = 50;
+const SLOW_RENDER_MS = 5000;
+const PREVIEW_OFF_REASON = {
+    unfinished: 'The preview is off: it did not finish the last time this document was open.',
+    slow: 'The preview is paused: this document takes too long to draw.',
+};
+
+// Nested multi-column boxes take exponential time to lay out in Chromium and WebKit
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    for (const property of Array.from(node.style || [])) {
+        if (/^(-webkit-)?column(s|-width|-count)$/.test(property)) {
+            node.style.removeProperty(property);
+        }
+    }
+});
+
+// A browser can hold an index.html from an earlier release and fetch this script fresh
+function pageIsOutdated() {
+    return document.getElementById('conflict-bar') === null;
+}
+
+function reloadOnce() {
+    try {
+        if (sessionStorage.getItem('markdown-editor-reloaded') !== null) {
+            return false;
+        }
+        sessionStorage.setItem('markdown-editor-reloaded', '1');
+    } catch {
+        return false; // with no way to remember it, a reload could repeat forever
+    }
+    window.location.reload();
+    return true;
+}
 
 class MarkdownEditorApp {
     constructor() {
@@ -19,6 +61,18 @@ class MarkdownEditorApp {
         this.aboutVersionElement = document.getElementById('about-version');
         // The text as last opened: replacing anything else asks first
         this.openedText = '';
+        this.loaded = false; // nothing is saved until the stored document is in the editor
+        this.storedText = ''; // what storage held when this tab last read or wrote it
+        this.savedText = ''; // the editor's text at that moment
+        this.unsaved = null; // null, 'failed' or 'conflict'
+        this.renderCount = 0;
+        this.renderMs = 0; // how long the last render took
+        this.renderTimer = null; // a render waiting for a pause in typing
+        this.previewStale = true; // the preview does not show the editor's text yet
+        this.previewPaused = false;
+        this.saveStateElement = document.getElementById('save-state');
+        this.conflictBar = document.getElementById('conflict-bar');
+        this.previewBar = document.getElementById('preview-bar');
         this.settings = {
             theme: 'light',
             editorTheme: 'default',
@@ -28,7 +82,7 @@ class MarkdownEditorApp {
             previewFont: 'system-ui, -apple-system, sans-serif',
             previewWidth: '1200px'
         };
-        
+
         this.initialize();
     }
 
@@ -42,8 +96,11 @@ class MarkdownEditorApp {
         // Initialize editor
         this.editor = new Editor(
             document.querySelector('.editor-pane'),
-            (content) => this.handleContentChange(content)
+            () => this.handleContentChange()
         );
+
+        // Load the document before anything else can fail, and before any save can run
+        this.loadDocument();
 
         // Setup UI
         this.setupEventListeners();
@@ -51,32 +108,79 @@ class MarkdownEditorApp {
         this.applyTheme();
         this.applyFont();
         this.applyPreviewWidth();
-        
-        // Load saved content or welcome file after a brief delay
-        setTimeout(() => {
-            const savedContent = this.storage.loadContent();
-            // Check for null or empty string
-            if (savedContent && savedContent.trim() !== '') {
-                this.editor.setValue(savedContent);
-            } else {
-                // Load welcome file for first-time users
-                this.loadWelcomeFile();
-            }
-            
-            // Initial preview update
-            this.updatePreview();
-            
-            // Focus editor
-            this.editor.focus();
-        }, 100);
-        
+
+        this.editor.focus();
+
         // Start auto-save
         if (this.settings.autoSave) {
             this.startAutoSave();
         }
     }
 
+    loadDocument() {
+        this.previewPaused = this.storage.previewNeverFinished();
+        this.storedText = this.storage.loadContent() || '';
+        const isNew = this.storedText.trim() === '' || this.storage.isOldWelcome(this.storedText);
+        if (!isNew) {
+            this.editor.setValue(this.storedText);
+            this.editor.clearHistory(); // so undo cannot go back to the empty editor
+        }
+        this.savedText = this.editor.getValue();
+        this.loaded = true;
+        if (isNew) {
+            this.previewPaused = false;
+            this.loadWelcomeFile();
+        } else if (this.previewPaused) {
+            this.pausePreview('unfinished');
+        }
+    }
+
+    save() {
+        if (!this.loaded) {
+            return;
+        }
+        const text = this.editor.getValue();
+        this.unsaved = null;
+        if (text !== this.savedText) {
+            const result = this.storage.saveContent(text, this.storedText);
+            if (result === 'saved') {
+                this.storedText = text;
+                this.savedText = text;
+            } else {
+                this.unsaved = result;
+            }
+        }
+        this.saveStateElement.hidden = this.unsaved === null;
+        this.saveStateElement.textContent = UNSAVED_REASON[this.unsaved] || '';
+        if (this.unsaved === 'conflict') {
+            this.conflictBar.hidden = false;
+        }
+    }
+
+    // Another tab wrote the document: this tab keeps its text, and the reader picks a side
+    resolveConflict(useOther) {
+        this.conflictBar.hidden = true;
+        this.storedText = this.storage.loadContent() || '';
+        if (useOther) {
+            this.savedText = this.storedText;
+            this.editor.setValue(this.storedText); // undo brings this tab's text back
+            this.savedText = this.editor.getValue();
+        } else {
+            this.savedText = null; // whatever the editor holds is unsaved
+        }
+        this.save();
+    }
+
     setupEventListeners() {
+        window.addEventListener('storage', (e) => {
+            if (e.key === this.storage.storageKey || e.key === null) {
+                this.conflictBar.hidden = (this.storage.loadContent() || '') === this.storedText;
+            }
+        });
+        document.getElementById('btn-use-other').addEventListener('click', () => this.resolveConflict(true));
+        document.getElementById('btn-keep-mine').addEventListener('click', () => this.resolveConflict(false));
+        document.getElementById('btn-show-preview').addEventListener('click', () => this.resumePreview());
+
         // Open a file: the toolbar button, or a drop anywhere on the window
         const fileInput = document.getElementById('file-input');
         document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
@@ -116,10 +220,13 @@ class MarkdownEditorApp {
         document.getElementById('width-selector').addEventListener('change', (e) => this.changePreviewWidth(e.target.value));
 
         // Save before unload
-        window.addEventListener('beforeunload', () => {
-            this.storage.saveContent(this.editor.getValue());
-            this.storage.saveSettings(this.settings);
+        window.addEventListener('beforeunload', (e) => {
+            this.save();
+            if (this.unsaved && this.editor.getValue() !== this.openedText) {
+                e.preventDefault(); // the browser asks before the text is lost
+            }
         });
+        window.addEventListener('pagehide', () => this.previewFinished(this.renderCount));
     }
 
     setupResizer() {
@@ -127,11 +234,11 @@ class MarkdownEditorApp {
         const container = document.querySelector('.container');
         const editorPane = document.querySelector('.editor-pane');
         const previewPane = document.querySelector('.preview-pane');
-        
+
         let isResizing = false;
         let startX = 0;
         let startWidth = 0;
-        
+
         resizer.addEventListener('mousedown', (e) => {
             isResizing = true;
             startX = e.clientX;
@@ -139,14 +246,14 @@ class MarkdownEditorApp {
             document.body.style.cursor = 'col-resize';
             e.preventDefault();
         });
-        
+
         document.addEventListener('mousemove', (e) => {
             if (!isResizing) return;
-            
+
             const width = startWidth + (e.clientX - startX);
             const containerWidth = container.offsetWidth;
             const ratio = width / containerWidth;
-            
+
             // Limit between 20% and 80%
             if (ratio >= 0.2 && ratio <= 0.8) {
                 editorPane.style.flex = `0 0 ${width}px`;
@@ -154,12 +261,15 @@ class MarkdownEditorApp {
                 this.settings.paneRatio = ratio;
             }
         });
-        
+
         document.addEventListener('mouseup', () => {
+            if (isResizing) {
+                this.storage.saveSettings(this.settings);
+            }
             isResizing = false;
             document.body.style.cursor = '';
         });
-        
+
         // Apply saved ratio
         if (this.settings.paneRatio !== 0.5) {
             const containerWidth = container.offsetWidth;
@@ -169,13 +279,51 @@ class MarkdownEditorApp {
         }
     }
 
-    handleContentChange(content) {
-        this.updatePreview();
-        this.updateStats();
-        
-        // Save to localStorage
+    handleContentChange() {
+        // Save first: rendering is the step that can fail or hang
         if (this.settings.autoSave) {
-            this.storage.saveContent(content);
+            this.save();
+        }
+        this.updateStats();
+        this.previewStale = true;
+        clearTimeout(this.renderTimer);
+        this.renderTimer = null;
+        if (this.renderMs <= FAST_RENDER_MS) {
+            this.updatePreview();
+        } else {
+            this.renderTimer = setTimeout(() => this.updatePreview(), Math.min(this.renderMs, 1000));
+        }
+    }
+
+    pausePreview(reason) {
+        this.previewPaused = true;
+        this.previewBar.querySelector('span').textContent = PREVIEW_OFF_REASON[reason];
+        this.previewBar.hidden = false;
+    }
+
+    // Everything exported comes from the preview, so it has to show the editor's text first
+    previewReady() {
+        if (this.renderTimer !== null) {
+            this.updatePreview();
+        }
+        if (this.previewStale) {
+            this.showNotification('Nothing to export: the preview is off or could not be drawn', 'error');
+            return false;
+        }
+        return true;
+    }
+
+    resumePreview() {
+        this.previewPaused = false;
+        this.previewBar.hidden = true;
+        this.updatePreview();
+    }
+
+    // The mark set before a render is taken off once the page has painted. A page that hangs never
+    // takes it off, so the next visit opens the document without its preview.
+    previewFinished(render) {
+        if (!this.previewPaused && render === this.renderCount) {
+            this.storage.markPreview(false);
         }
     }
 
@@ -183,9 +331,39 @@ class MarkdownEditorApp {
         if (!this.editor || !this.editor.editor) {
             return; // Editor not ready yet
         }
-        
-        const markdown = this.editor.getValue();
-        const html = this.parser.parse(markdown);
+        if (this.previewPaused) {
+            return;
+        }
+
+        clearTimeout(this.renderTimer);
+        this.renderTimer = null;
+        const render = ++this.renderCount;
+        const started = performance.now();
+        this.storage.markPreview(true);
+        this.previewStale = false;
+        try {
+            this.renderPreview();
+        } catch (error) {
+            this.previewStale = true;
+            console.error('Preview failed:', error);
+            this.previewElement.textContent = 'This document could not be previewed.';
+        }
+        void this.previewElement.offsetHeight; // layout can be the slow part
+        this.renderMs = performance.now() - started;
+        if (this.renderMs > SLOW_RENDER_MS) {
+            this.pausePreview('slow'); // the mark stays, so the next visit starts without the preview
+            return;
+        }
+        const done = () => setTimeout(() => this.previewFinished(render), 500);
+        if (document.hidden) { // no frames are painted in a background tab
+            done();
+        } else {
+            requestAnimationFrame(() => requestAnimationFrame(done));
+        }
+    }
+
+    renderPreview() {
+        const html = this.parser.parse(this.editor.getValue());
 
         // Sanitize AT THE SINK, not upstream. The parser emits marked's output with KaTeX markup
         // spliced in afterwards, so this is the one place every byte that becomes live HTML passes
@@ -204,8 +382,12 @@ class MarkdownEditorApp {
         this.previewElement.innerHTML = DOMPurify.sanitize(html, {
             ADD_ATTR: ['style', 'class'],
             FORBID_TAGS: ['style', 'form'],
+            // A popover is drawn above the whole app; a label can press the app's own buttons
+            FORBID_ATTR: ['popover', 'popovertarget', 'popovertargetaction', 'for'],
         });
-        
+
+        linkHeadings(this.previewElement);
+
         // Re-run syntax highlighting for dynamically added code blocks
         this.previewElement.querySelectorAll('pre code').forEach((block) => {
             hljs.highlightElement(block);
@@ -216,7 +398,7 @@ class MarkdownEditorApp {
         if (!this.editor || !this.editor.editor) {
             return; // Editor not ready yet
         }
-        
+
         const stats = this.editor.getStats();
         this.wordCountElement.textContent = `${stats.words} words`;
         this.charCountElement.textContent = `${stats.chars} characters`;
@@ -231,7 +413,7 @@ class MarkdownEditorApp {
             if (response.ok) {
                 const { version } = await response.json();
                 this.aboutVersionElement.textContent = `Version ${version}`;
-                this.aboutVersionElement.hidden = false;
+                this.aboutVersionElement.hidden = version === 'unknown'; // an image built by hand
             }
         } catch (error) {
             console.error('Failed to load version:', error);
@@ -260,19 +442,28 @@ class MarkdownEditorApp {
         this.showDocument(opened.text);
         this.previewElement.parentElement.scrollTop = 0;
         this.editor.focus();
-        this.showNotification(`Opened ${opened.name}`);
+        if (opened.warning) {
+            this.showNotification(`Opened ${opened.name}. ${opened.warning}`, 'error');
+        } else {
+            this.showNotification(`Opened ${opened.name}`);
+        }
     }
 
     // Put a document in the editor that is safe to replace until it is edited
     showDocument(text) {
+        this.previewPaused = false;
+        this.previewBar.hidden = true;
+        this.renderMs = 0;
         this.editor.setValue(text);
         this.openedText = this.editor.getValue(); // as the editor holds it: line endings normalized
     }
 
     clearContent() {
         if (confirm('Clear all content? This cannot be undone.')) {
+            this.previewPaused = false;
+            this.previewBar.hidden = true;
+            this.renderMs = 0;
             this.editor.setValue('');
-            this.storage.clearContent();
             this.showNotification('Content cleared');
         }
     }
@@ -290,20 +481,21 @@ class MarkdownEditorApp {
             textarea.style.opacity = '0';
             document.body.appendChild(textarea);
             textarea.select();
-            
+
             try {
                 document.execCommand('copy');
                 this.showNotification('Markdown copied to clipboard!');
             } catch {
                 this.showNotification('Failed to copy', 'error');
             }
-            
+
             document.body.removeChild(textarea);
         }
     }
 
     async copyHTML() {
-        const html = this.previewElement.innerHTML;
+        if (!this.previewReady()) return;
+        const html = mathAsMarkup(this.previewElement);
         try {
             await navigator.clipboard.writeText(html);
             this.showNotification('HTML copied to clipboard!');
@@ -328,8 +520,9 @@ class MarkdownEditorApp {
     }
 
     async copyRichText() {
+        if (!this.previewReady()) return;
         try {
-            const html = this.previewElement.innerHTML;
+            const html = mathAsMarkup(this.previewElement);
             const blob = new Blob([html], { type: 'text/html' });
             const clipboardItem = new ClipboardItem({
                 'text/html': blob
@@ -356,9 +549,9 @@ class MarkdownEditorApp {
     }
 
     async copyClean() {
+        if (!this.previewReady()) return;
         try {
-            const html = this.previewElement.innerHTML;
-            const plainText = this.previewElement.innerText;
+            const { html, text: plainText } = mathAsSource(this.previewElement);
             const htmlBlob = new Blob([html], { type: 'text/html' });
             const textBlob = new Blob([plainText], { type: 'text/plain' });
             const clipboardItem = new ClipboardItem({
@@ -395,7 +588,8 @@ class MarkdownEditorApp {
     }
 
     downloadText() {
-        const text = this.previewElement.innerText;
+        if (!this.previewReady()) return;
+        const { text } = mathAsSource(this.previewElement);
         const filename = prompt('Enter filename:', 'document.txt');
         if (filename) {
             const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -405,7 +599,8 @@ class MarkdownEditorApp {
     }
 
     downloadHTML() {
-        const html = this.previewElement.innerHTML;
+        if (!this.previewReady()) return;
+        const html = mathAsMarkup(this.previewElement);
         const filename = prompt('Enter filename:', 'document.html');
         if (filename) {
             this.storage.exportAsHTML(html, null, filename.endsWith('.html') ? filename : filename + '.html');
@@ -414,6 +609,7 @@ class MarkdownEditorApp {
     }
 
     async downloadPDF() {
+        if (!this.previewReady()) return;
         this.showNotification('Generating PDF...');
         const filename = prompt('Enter filename:', 'document.pdf');
         if (filename) {
@@ -440,7 +636,7 @@ class MarkdownEditorApp {
     applyTheme() {
         if (this.settings.theme === 'dark') {
             document.body.classList.add('dark-theme');
-            this.editor.setTheme(this.settings.editorTheme);
+            this.editor.setTheme('monokai');
         }
     }
 
@@ -472,21 +668,19 @@ class MarkdownEditorApp {
     }
 
     startAutoSave() {
-        setInterval(() => {
-            this.storage.saveContent(this.editor.getValue());
-        }, this.settings.autoSaveInterval);
+        setInterval(() => this.save(), this.settings.autoSaveInterval);
     }
 
     showNotification(message, type = 'success') {
         const notification = this.notificationElement;
         notification.textContent = message;
         notification.className = `notification ${type} show`;
-        
+
         setTimeout(() => {
             notification.classList.remove('show');
         }, 3000);
     }
-    
+
     async loadWelcomeFile() {
         try {
             const response = await fetch(`welcome-to-luxmark.md?t=${Date.now()}`);
@@ -495,7 +689,12 @@ class MarkdownEditorApp {
                 if (this.editor.getValue() !== '') {
                     return; // a file was opened, or typing began, while this loaded
                 }
+                // Not saved until it is edited, so every visit until then shows the current one
+                this.loaded = false;
                 this.showDocument(welcomeContent);
+                this.editor.clearHistory();
+                this.savedText = this.editor.getValue();
+                this.loaded = true;
             } else {
                 // Fallback welcome message if file can't be loaded
                 this.showDocument(`# Welcome to LuxMark! 🚀
@@ -515,5 +714,8 @@ Start typing your markdown here...`);
 
 // Initialize app when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
+    if (pageIsOutdated() && reloadOnce()) {
+        return;
+    }
     new MarkdownEditorApp();
 });

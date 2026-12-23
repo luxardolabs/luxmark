@@ -10,7 +10,7 @@ export class Editor {
     initialize() {
         // Get textarea
         const textarea = document.getElementById('editor-textarea');
-        
+
         // Initialize CodeMirror
         this.editor = CodeMirror.fromTextArea(textarea, {
             mode: 'markdown',
@@ -59,6 +59,10 @@ export class Editor {
         this.editor.setValue(value);
     }
 
+    clearHistory() {
+        this.editor.clearHistory();
+    }
+
     focus() {
         this.editor.focus();
     }
@@ -103,7 +107,7 @@ export class Editor {
         const words = text.trim().split(/\s+/).filter(word => word.length > 0).length;
         const chars = text.length;
         const lines = text.split('\n').length;
-        
+
         return { words, chars, lines };
     }
 }

@@ -28,9 +28,6 @@ services:
     # the host's network reach it around the edge. To serve it on a host port, use `docker run -p`.
     expose:
       - "8080"
-    environment:
-      - NGINX_WORKER_PROCESSES=auto
-      - NGINX_WORKER_CONNECTIONS=1024
     # Hardening: nothing in this image needs to write to its own filesystem.
     read_only: true
     tmpfs:

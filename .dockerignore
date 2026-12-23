@@ -16,11 +16,26 @@ LICENSE
 **/AGENTS.md
 **/.claude/
 **/Makefile.local
+.adversarial-audit/
 
 # docker/ also holds local-only config git never sees: send only what the Dockerfile copies.
 docker/*
 !docker/nginx-main.conf
 !docker/nginx.conf
+
+# src/ as an allowlist too: the Dockerfile copies whole directories, so send only what the page serves.
+src/**
+!src/index.html
+!src/favicon.ico
+!src/welcome-to-luxmark.md
+!src/css/styles.css
+!src/images/luxmark-twinkie.png
+!src/js/app.js
+!src/js/editor.js
+!src/js/file-open.js
+!src/js/markdown-parser.js
+!src/js/preview-dom.js
+!src/js/storage.js
 
 # Docker files
 Dockerfile
@@ -43,8 +58,8 @@ compose*.yml
 **/Thumbs.db
 
 # IDE files
-.vscode/
-.idea/
+**/.vscode/
+**/.idea/
 **/*.swp
 **/*.swo
 
@@ -52,13 +67,13 @@ compose*.yml
 **/*.log
 
 # Node (if added later)
-node_modules/
+**/node_modules/
 **/npm-debug.log*
 
 # Every file pattern .gitignore ignores, at ANY depth (a bare pattern here matches only the root).
 # `git status` never lists an ignored file, so the release's clean-tree check cannot see one, yet it
 # is in the build context: a stray `src/js/notes.tmp` was served by the released image.
-# tests/supply-chain.test.js locks this list against .gitignore.
+# tests/release.test.js locks this list against .gitignore.
 **/.build.env
 **/*.tmp
 **/*.temp

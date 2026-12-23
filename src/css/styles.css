@@ -5,7 +5,8 @@
     padding: 0;
 }
 
-:root {
+:root,
+.pdf-page { /* a PDF page is light, whatever the theme */
     --bg-primary: #ffffff;
     --bg-secondary: #f7f9fc;
     --bg-header: #121633;
@@ -29,16 +30,18 @@ body {
 }
 
 /* Dark Theme */
-body.dark-theme {
-    --bg-primary: #0a0d1f;
-    --bg-secondary: #121633;
-    --bg-header: #0a0d1f;
-    --text-primary: #e2e8f0;
-    --text-secondary: #94a3b8;
-    --border-color: #1e2451;
-    --code-bg: #1a1f3a;
-    --accent-color: #6366f1;
-    --accent-hover: #818cf8;
+@media screen {
+    body.dark-theme {
+        --bg-primary: #0a0d1f;
+        --bg-secondary: #121633;
+        --bg-header: #0a0d1f;
+        --text-primary: #e2e8f0;
+        --text-secondary: #94a3b8;
+        --border-color: #1e2451;
+        --code-bg: #1a1f3a;
+        --accent-color: #6366f1;
+        --accent-hover: #818cf8;
+    }
 }
 
 /* Layout */
@@ -560,17 +563,72 @@ button svg {
 
 /* Print Styles */
 @media print {
-    .header, .status-bar, .resizer, .editor-pane {
+    .header, .status-bar, .resizer, .editor-pane, .drop-zone, .notification, .about-dialog {
         display: none;
     }
-    
+
+    /* The app scrolls inside one screen; on paper the document flows onto every page it needs */
+    body, .app, .container, .preview-pane {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
     .preview-pane {
         width: 100%;
         contain: none;
     }
-    
+
     #preview {
-        max-width: none;
+        max-width: none !important; /* the width selector sets it inline */
         padding: 0;
     }
+
+    .markdown-body pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* The copy of the document the PDF export draws: laid out off-screen, long code lines wrapped */
+.pdf-page {
+    position: absolute;
+    top: 0;
+    left: -10000px;
+    width: 800px;
+    padding: 20px;
+    background: white;
+    contain: layout paint;
+}
+
+.pdf-page pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* WebKit gives a disabled checkbox a color() value, which html2canvas cannot read */
+.pdf-page input {
+    color: #555;
+    border-color: #555;
+}
+
+/* Messages that stay until they are dealt with */
+.save-state {
+    color: var(--error-color);
+    font-weight: 600;
+}
+
+.notice-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 1rem;
+    background: var(--bg-header);
+    color: white;
+    border-bottom: 2px solid var(--error-color);
+}
+
+.notice-bar[hidden] {
+    display: none;
 }

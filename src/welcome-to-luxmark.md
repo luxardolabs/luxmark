@@ -188,21 +188,21 @@ LuxMark supports beautiful math rendering with KaTeX!
 
 ### Inline Math
 
-The famous equation $E = mc^2$ changed physics forever. The golden ratio $\\phi = \\frac{1 + \\sqrt{5}}{2}$ appears everywhere in nature.
+The famous equation $E = mc^2$ changed physics forever. The golden ratio $\phi = \frac{1 + \sqrt{5}}{2}$ appears everywhere in nature.
 
 ### Block Math
 
 The quadratic formula in all its glory:
 
-$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+$$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$$
 
 For the calculus lovers, here's an integral:
 
-$$\\int\_{0}^{\\infty} e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}$$
+$$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 
 And because we can, here's Euler's identity:
 
-$$e^{i\\pi} + 1 = 0$$
+$$e^{i\pi} + 1 = 0$$
 
 ### Edge Case: Currency Values
 
@@ -262,11 +262,11 @@ ______________________________________________________________________
 
 Sometimes you need to add extra context[^1], clarify a point[^2], or just show off the footnote feature[^luxmark].
 
-\[^1\]: Like this! Footnotes are perfect for additional information that would interrupt the flow of your main text.
+[^1]: Like this! Footnotes are perfect for additional information that would interrupt the flow of your main text.
 
-\[^2\]: They're also great for citations, references, or witty asides that your readers will appreciate.
+[^2]: They're also great for citations, references, or witty asides that your readers will appreciate.
 
-\[^luxmark\]: LuxMark handles footnotes beautifully, rendering them at the bottom of your document with easy navigation links!
+[^luxmark]: LuxMark handles footnotes beautifully, rendering them at the bottom of your document with easy navigation links!
 
 ______________________________________________________________________
 
@@ -307,7 +307,7 @@ ______________________________________________________________________
 
 ## 🎬 The Grand Finale
 
-Congratulations! You've just toured the complete feature set of LuxMark. From basic **bold text** to complex $\\LaTeX$ equations, from simple lists to nested blockquotes with tables - you're now ready to create stunning documents.
+Congratulations! You've just toured the complete feature set of LuxMark. From basic **bold text** to complex $\LaTeX$ equations, from simple lists to nested blockquotes with tables - you're now ready to create stunning documents.
 
 > **Remember:** The best markdown editor is the one that gets out of your way and lets you focus on what matters - your content. That's the LuxMark promise.
 
