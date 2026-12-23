@@ -2688,7 +2688,7 @@ deploy-local: ## Deploy to local environment
 # compose never builds. TLS and routing come from the edge nginx-ovh, which proxies
 # luxmark.luxardolabs.com to http://luxmark:8080 (hence the service/container name in compose.yml).
 # The node topology lives in the gitignored Makefile.local (this repo is public), and the env prod
-# runs with in the gitignored .env.prod. After a release:
+# runs with in the gitignored .env.prod (see Makefile.local.example). After a release:
 #   make release        # build + scan every platform + create the private :$(VERSION)
 #   make release-public # rescan, copy :$(VERSION) and :latest to GHCR, then the GitHub Release
 #   make prod-deploy    # refuse an unpublished :$(VERSION), send compose.yml + .env, recreate, verify live
@@ -6017,8 +6017,9 @@ githooks: ## Point git at the COMMITTED hooks (run once per clone)
 # - The one exception is `make release-public PUBLIC_RESUME=1`, with release-public the only goal: it
 #   resumes a public copy that stopped before :latest, and the image block takes it only from this
 #   make's own command line and only as 1. It changes no input: the copy is still of the released digest.
-# - prod-deploy keeps its command line. It refuses an image built from any commit but HEAD, so a
-#   rollback runs from that release's own checkout (`git checkout v<older>`).
+# - prod-deploy keeps its command line, except where it runs the gate, which takes no variables: when
+#   HEAD is not the release's tag, or git has not fetched that tag. It refuses an image built from any
+#   commit but HEAD, so a rollback runs from that release's own checkout (`git checkout v<older>`).
 RELEASE_GOALS := release release-public gh-release publish-sha dev-deploy guard-upgrade
 GATE_GOALS    := check guard-version-check honest lint arch audit gitleaks status
 DEPLOY_GOALS  := prod-deploy prod-sync
