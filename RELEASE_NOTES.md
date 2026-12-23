@@ -6,9 +6,13 @@ Writing guide: [`src/release_notes/writing-guide.md`](src/release_notes/writing-
 
 ## Current
 
-- **[2026.11.2](src/release_notes/2026.11.2.md)** — seven security fixes for the server behind your editor, and compose logs that cannot fill your disk.
+- **[2026.12.0](src/release_notes/2026.12.0.md)** — open files by dropping them in, an About box, and fixes for lost documents, math, PDFs and printing.
 
 ## Earlier
+
+- **[2026.11.3](src/release_notes/2026.11.3.md)** — visible server logs, a more honest health check, and security protections on every page.
+
+- **[2026.11.2](src/release_notes/2026.11.2.md)** — seven security fixes for the server behind your editor, and compose logs that cannot fill your disk.
 
 - **[2026.11.1](src/release_notes/2026.11.1.md)** — three security fixes for the server behind your editor, and a compose setup that sits behind your reverse proxy.
 

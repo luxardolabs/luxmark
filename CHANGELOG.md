@@ -6,9 +6,13 @@ Writing guide: [`src/change_logs/writing-guide.md`](src/change_logs/writing-guid
 
 ## Current
 
-- **[2026.11.2](src/change_logs/2026.11.2.md)** — replaces the 2026.11.1 image (7 HIGH libxml2 CVEs); guards to luxarch 0.377.6; the OS layer rebuilds daily; the fleet nginx `/health` healthcheck; capped compose logs.
+- **[2026.12.0](src/change_logs/2026.12.0.md)** — open files by drag and drop; an About dialog; the platform audit's fixes (document loss, math, exports, CSP, cached assets); replaces the 2026.11.3 image (13 HIGH OS findings); the emitted prod-deploy block.
 
 ## Earlier (CalVer)
+
+- **[2026.11.3](src/change_logs/2026.11.3.md)** — runtime nginx hardening: `/health` checks the served files, logs go to the container, every route keeps its security headers.
+
+- **[2026.11.2](src/change_logs/2026.11.2.md)** — replaces the 2026.11.1 image (7 HIGH libxml2 CVEs); guards to luxarch 0.377.6; the OS layer rebuilds daily; the fleet nginx `/health` healthcheck; capped compose logs.
 
 - **[2026.11.1](src/change_logs/2026.11.1.md)** — replaces the 2026.11.0 image (3 HIGH libxslt CVEs); a dev stack on the dev host; compose.yml publishes no host port; the GitHub Release names exactly what was published.
 
