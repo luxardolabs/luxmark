@@ -6,9 +6,11 @@ Writing guide: [`src/release_notes/writing-guide.md`](src/release_notes/writing-
 
 ## Current
 
-- **[2026.12.0](src/release_notes/2026.12.0.md)** — open files by dropping them in, an About box, and fixes for lost documents, math, PDFs and printing.
+- **[2026.12.1](src/release_notes/2026.12.1.md)** — a new required setting if you run the image yourself, keyboard and screen-reader support, and text that is easier to read.
 
 ## Earlier
+
+- **[2026.12.0](src/release_notes/2026.12.0.md)** — open files by dropping them in, an About box, and fixes for lost documents, math, PDFs and printing.
 
 - **[2026.11.3](src/release_notes/2026.11.3.md)** — visible server logs, a more honest health check, and security protections on every page.
 

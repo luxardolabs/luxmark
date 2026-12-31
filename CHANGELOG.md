@@ -6,9 +6,11 @@ Writing guide: [`src/change_logs/writing-guide.md`](src/change_logs/writing-guid
 
 ## Current
 
-- **[2026.12.0](src/change_logs/2026.12.0.md)** — open files by drag and drop; an About dialog; the platform audit's fixes (document loss, math, exports, CSP, cached assets); replaces the 2026.11.3 image (13 HIGH OS findings); the emitted prod-deploy block.
+- **[2026.12.1](src/change_logs/2026.12.1.md)** — nginx serves only the hostnames in `SERVER_NAMES` (breaking for self-hosters); keyboard and screen-reader access; readable dark-theme code; `/health` names the build.
 
 ## Earlier (CalVer)
+
+- **[2026.12.0](src/change_logs/2026.12.0.md)** — open files by drag and drop; an About dialog; the platform audit's fixes (document loss, math, exports, CSP, cached assets); replaces the 2026.11.3 image (13 HIGH OS findings); the emitted prod-deploy block.
 
 - **[2026.11.3](src/change_logs/2026.11.3.md)** — runtime nginx hardening: `/health` checks the served files, logs go to the container, every route keeps its security headers.
 
