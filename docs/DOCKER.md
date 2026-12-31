@@ -2,6 +2,8 @@
 
 This guide covers building, running, and deploying LuxMark with Docker.
 
+The guide, compose.yml and the image belong together: read and use the copies of the release you run (`git checkout v2026.12.0`). The ones on `main` may already be ahead of it.
+
 ## Quick Start
 
 ```bash
@@ -24,8 +26,6 @@ compose.yml is the stack behind a reverse proxy: it publishes no host port, and 
 ## Docker Compose
 
 ### Development
-
-Use the compose.yml of the release you run (`git checkout v2026.12.0`): the image and the file belong together, and the one on `main` may already be ahead.
 
 ```bash
 cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.12.0, and SERVER_NAMES to your hostname

@@ -296,6 +296,10 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
         ['- [ ] parent\n  > - [ ] child', ['parent', 'child']],
         ['- [ ] Fix the bug <details><summary>Notes</summary>long</details>', ['Fix the bug']],
         ['- [ ] Ship it[^1] now\n\n[^1]: note', ['Ship it now']],
+        ['- <input type="checkbox" id="milk"> <label for="milk">Buy milk</label>', ['Buy milk']],
+        ['- [ ] Fix <svg><text>icon</text></svg> crash', ['Fix crash']],
+        ['- [ ] <big>今日は</big><ruby>漢字<rt>かんじ</rt></ruby>を', ['今日は漢字を']],
+        [`- [ ] ${'x'.repeat(199)}😀`, ['x'.repeat(199)]],
         ['<ul><li><label>Buy milk <input type="checkbox"></label></li><li><input type="checkbox" title="Call"> x</li></ul>', [null, null]],
         ['<ul><li>Yes <input type="checkbox"> No <input type="checkbox"></li></ul>', [null, null]],
       ];
@@ -315,6 +319,22 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       }
     });
 
+    scenario('naming the tasks of a long document takes no time', async ({ tab }) => {
+      const { page } = await tab();
+      const ms = await page.evaluate(async () => {
+        const { makeAccessible } = await import('/js/preview-dom.js');
+        const root = document.createElement('div');
+        root.innerHTML = `${'<ul><li><input type="checkbox"> t</li></ul>'.repeat(10000)}${'<b>x</b>'.repeat(100000)}`;
+        document.body.append(root);
+        const start = performance.now();
+        makeAccessible(root);
+        const took = performance.now() - start;
+        root.remove();
+        return took;
+      });
+      assert.ok(ms < 3000, `${ms} ms`);
+    });
+
     scenario('a printed document has no focus ring', async ({ tab }) => {
       const { page } = await tab();
       await page.locator('.preview-pane').click();
@@ -325,7 +345,7 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
 
     scenario('code and marked text in the preview are readable in both themes', async ({ tab }) => {
       const { page, type } = await tab();
-      await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```\n\n```html\n<b class="x">t</b>\n```\n\n```diff\n+ in\n- out\n```\n\n<ins>new</ins> $\\frac{$');
+      await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```\n\n```html\n<b class="x">t</b>\n```\n\n```diff\n+ in\n- out\n```\n\n<ins>new</ins> <mark><ins>m</ins></mark> $\\frac{$ $\\foo$');
       await page.waitForSelector('#preview .hljs-addition');
       const faint = () => page.evaluate(() => {
         const light = (color) => {
@@ -333,7 +353,7 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const backOf = (e) => { const own = getComputedStyle(e).backgroundColor; return own === 'rgba(0, 0, 0, 0)' ? backOf(e.parentElement) : own; };
-        return [...document.querySelectorAll('#preview pre code, #preview pre span, #preview ins, #preview .katex-error')].map((e) => {
+        return [...document.querySelectorAll('#preview pre code, #preview pre span, #preview ins, #preview .katex-error, #preview .katex [style*="#cc0000"]')].map((e) => {
           const back = light(backOf(e));
           const [low, high] = [back, light(getComputedStyle(e).color)].sort((a, b) => a - b);
           return `${e.className} ${((high + 0.05) / (low + 0.05)).toFixed(2)}`;

@@ -50,7 +50,7 @@ export function linkHeadings(root) {
 
 // A task's own words: what follows its checkbox, up to anything that is not running text. It reads a
 // bounded number of nodes, so a document full of tasks costs no more than its length.
-const RUNNING_TEXT = /^(?:A|ABBR|B|BDI|BDO|BR|CITE|CODE|DEL|DFN|EM|FONT|I|IMG|INS|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRIKE|STRONG|SUB|SUP|TIME|TT|U|VAR|WBR)$/;
+const RUNNING_TEXT = /^(?:A|ABBR|B|BDI|BDO|BIG|BR|CITE|CODE|DATA|DEL|DFN|EM|FONT|I|IMG|INS|KBD|LABEL|MARK|PICTURE|Q|RB|RUBY|S|SAMP|SMALL|SOURCE|SPAN|STRIKE|STRONG|SUB|SUP|TIME|TT|U|VAR|WBR)$/;
 
 function taskName(box) {
     const walker = document.createTreeWalker(box.closest('li'), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
@@ -61,6 +61,8 @@ function taskName(box) {
         if (!node) break;
         if (node.nodeType === Node.TEXT_NODE) {
             name += node.data.slice(0, 200);
+        } else if (/^(?:svg|RT|RP)$/.test(node.nodeName)) {
+            while (walker.lastChild()); // a drawing, or how the word before it is said
         } else if (!RUNNING_TEXT.test(node.nodeName)) {
             break;
         } else if (node.hasAttribute('data-math') || node.hasAttribute('data-footnote-ref')) {
@@ -72,7 +74,7 @@ function taskName(box) {
             name += ' ';
         }
     }
-    return name.replace(/\s+/g, ' ').trim().slice(0, 200) || 'Task';
+    return name.replace(/\s+/g, ' ').trim().slice(0, 200).replace(/[\uD800-\uDBFF]$/, '') || 'Task';
 }
 
 // Names each task's checkbox, and lets the keyboard scroll wide code and formulas. A task's checkbox comes
@@ -80,7 +82,8 @@ function taskName(box) {
 export function makeAccessible(root) {
     const tasks = ':is(li, li > p:first-child) > input[type="checkbox"]:first-child:not([aria-label], [aria-labelledby], [title])';
     for (const box of root.querySelectorAll(tasks)) {
-        if (!box.previousSibling?.textContent.trim() && !box.labels.length) box.setAttribute('aria-label', taskName(box));
+        // closest, not box.labels: that searches the whole document for each checkbox
+        if (!box.previousSibling?.textContent.trim() && !box.closest('label')) box.setAttribute('aria-label', taskName(box));
     }
     root.querySelectorAll('pre code, .katex-display').forEach((element) => { element.tabIndex = 0; });
 }

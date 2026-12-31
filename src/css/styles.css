@@ -384,6 +384,10 @@ button svg {
     padding: 0.1em 0.2em;
 }
 
+.markdown-body mark :is(a, ins, del) {
+    color: inherit;
+}
+
 .markdown-body ins {
     text-decoration: underline;
     color: var(--success-text);
@@ -431,7 +435,8 @@ button svg {
     padding: 0.5em 0;
 }
 
-.markdown-body .katex-error {
+.markdown-body .katex-error,
+.markdown-body .katex [style*="#cc0000"] {
     color: var(--error-text) !important; /* KaTeX writes its own color inline */
 }
 
