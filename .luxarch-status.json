@@ -1,6 +1,6 @@
 {
   "guard": "luxarch",
-  "guard_version": "0.390.0",
+  "guard_version": "0.393.0",
   "repo": "/repo",
   "targets": [
     {
@@ -711,7 +711,7 @@
       {
         "rule": "repo.images_on_fleet_line",
         "status": "PASS",
-        "since": "0.282.0",
+        "since": "0.392.0",
         "violations": 0,
         "crashed": false,
         "deferred": false,
@@ -904,6 +904,19 @@
         "example": ""
       },
       {
+        "rule": "repo.database_backed_up",
+        "status": "INERT",
+        "since": "0.393.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no deployed compose stack runs a production Postgres server",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
         "rule": "repo.compose_no_source_mounts",
         "status": "PASS",
         "since": "0.376.0",
@@ -987,6 +1000,19 @@
         "rule": "repo.stack_smoke_wired",
         "status": "PASS",
         "since": "0.268.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": false,
+        "inert_reason": "",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
+        "rule": "repo.browser_smoke_wired",
+        "status": "PASS",
+        "since": "0.393.0",
         "violations": 0,
         "crashed": false,
         "deferred": false,
@@ -1127,6 +1153,19 @@
         "example": ""
       },
       {
+        "rule": "repo.migration_lock_waits_bounded",
+        "status": "INERT",
+        "since": "0.393.0",
+        "violations": 0,
+        "crashed": false,
+        "deferred": false,
+        "inert": true,
+        "inert_reason": "no alembic env.py that calls context.configure(...): no migration runs here",
+        "unjudged": [],
+        "fix": "",
+        "example": ""
+      },
+      {
         "rule": "repo.migrations_run_at_deploy",
         "status": "INERT",
         "since": "0.378.0",
@@ -1245,20 +1284,20 @@
       }
     ],
     "summary": {
-      "PASS": 67,
+      "PASS": 68,
       "FAIL": 0,
       "XFAIL": 0,
       "XPASS": 0,
-      "INERT": 24
+      "INERT": 26
     }
   },
   "summary": {
-    "PASS": 70,
+    "PASS": 71,
     "FAIL": 0,
     "XFAIL": 0,
     "XPASS": 0,
-    "INERT": 24
+    "INERT": 26
   },
-  "commit": "3f5074cde7a7be4b92097ef3a0755d4d11dd5440",
-  "generated_at": "2026-12-23T07:33:29Z"
+  "commit": "9cfc01c5431cfb688a4e7827699e686eecb39f36",
+  "generated_at": "2026-12-31T18:30:31Z"
 }

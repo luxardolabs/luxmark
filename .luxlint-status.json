@@ -1,6 +1,6 @@
 {
   "guard": "luxlint",
-  "guard_version": "0.89.0",
+  "guard_version": "0.91.0",
   "repo": "/repo",
   "source": [
     "src/js"
@@ -72,21 +72,19 @@
     },
     {
       "rule": "lint.ruff",
-      "status": "INERT",
+      "status": "PASS",
       "since": "0.1.0",
       "violations": 0,
       "sites": [],
-      "deferred": false,
-      "inert_reason": "no first-party Python for ruff: no .py, .pyi or .ipynb under [source].paths or the test dirs, or every one is excluded ([source].exclude, the canonical fixture excludes); lint.source_declared reds any .py the gate does not cover"
+      "deferred": false
     },
     {
       "rule": "lint.format",
-      "status": "INERT",
+      "status": "PASS",
       "since": "0.1.0",
       "violations": 0,
       "sites": [],
-      "deferred": false,
-      "inert_reason": "no first-party Python for ruff: no .py, .pyi or .ipynb under [source].paths or the test dirs, or every one is excluded ([source].exclude, the canonical fixture excludes); lint.source_declared reds any .py the gate does not cover"
+      "deferred": false
     },
     {
       "rule": "lint.eslint",
@@ -106,12 +104,11 @@
     },
     {
       "rule": "lint.source_declared",
-      "status": "INERT",
+      "status": "PASS",
       "since": "0.38.0",
       "violations": 0,
       "sites": [],
-      "deferred": false,
-      "inert_reason": "no first-party Python: no .py outside vendored, fixture, gitignored and emitted agent-tooling dirs, and no [source].exclude entry to check"
+      "deferred": false
     },
     {
       "rule": "test.suite_exists",
@@ -185,16 +182,10 @@
     },
     {
       "rule": "docs.markdown_format",
-      "status": "FAIL",
+      "status": "PASS",
       "since": "0.10.0",
-      "violations": 1,
-      "sites": [
-        {
-          "path": "src/welcome-to-luxmark.md",
-          "line": null,
-          "detail": "hard-wrapped / not canonically formatted"
-        }
-      ],
+      "violations": 0,
+      "sites": [],
       "deferred": false
     },
     {
@@ -207,13 +198,13 @@
     }
   ],
   "summary": {
-    "PASS": 13,
-    "FAIL": 1,
+    "PASS": 17,
+    "FAIL": 0,
     "XFAIL": 0,
     "XPASS": 0,
-    "INERT": 9
+    "INERT": 6
   },
   "mypy": "separate: `luxlint --mypy` ([mypy].baseline ratchet)",
-  "commit": "3f5074cde7a7be4b92097ef3a0755d4d11dd5440",
-  "generated_at": "2026-12-23T07:33:29Z"
+  "commit": "9cfc01c5431cfb688a4e7827699e686eecb39f36",
+  "generated_at": "2026-12-31T18:30:31Z"
 }
