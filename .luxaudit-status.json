@@ -12,14 +12,14 @@
   },
   "deptry_drift": "",
   "image": {
-    "ref": "ghcr.io/luxardolabs/luxmark:2026.12.0",
+    "ref": "ghcr.io/luxardolabs/luxmark:2026.12.1",
     "inert": false,
     "inert_reason": "",
     "error": "",
     "not_released": [],
     "os": [
       {
-        "image": "ghcr.io/luxardolabs/luxmark:2026.12.0",
+        "image": "ghcr.io/luxardolabs/luxmark:2026.12.1",
         "declared": "ghcr.io/luxardolabs/luxmark:{version}",
         "title": "luxmark",
         "family": "alpine",
@@ -36,6 +36,6 @@
     "expired": [],
     "unjudged": []
   },
-  "commit": "ec480520ed9de17486f694d57af60e6622854073",
-  "generated_at": "2026-12-31T20:56:51Z"
+  "commit": "7a86dee90d1b5cfeb34e2432567fb1c5756e014d",
+  "generated_at": "2026-12-31T21:45:22Z"
 }
