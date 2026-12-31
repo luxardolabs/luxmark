@@ -2,7 +2,7 @@
 import { Editor } from './editor.js';
 import { FileOpenError, readDocument, setupFileDrop } from './file-open.js';
 import { MarkdownParser } from './markdown-parser.js';
-import { linkHeadings, mathAsMarkup, mathAsSource } from './preview-dom.js';
+import { linkHeadings, makeAccessible, mathAsMarkup, mathAsSource } from './preview-dom.js';
 import { Storage } from './storage.js';
 
 const UNSAVED_REASON = {
@@ -394,6 +394,7 @@ class MarkdownEditorApp {
         });
 
         linkHeadings(this.previewElement);
+        makeAccessible(this.previewElement);
 
         // Re-run syntax highlighting for dynamically added code blocks
         this.previewElement.querySelectorAll('pre code').forEach((block) => {

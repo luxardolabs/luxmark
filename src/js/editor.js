@@ -16,6 +16,7 @@ export class Editor {
             mode: 'markdown',
             theme: 'default',
             lineNumbers: true,
+            screenReaderLabel: 'Markdown editor',
             lineWrapping: true,
             styleActiveLine: true,
             matchBrackets: true,
@@ -40,6 +41,9 @@ export class Editor {
                 'Cmd-K': (cm) => this.insertLink(cm),
             }
         });
+
+        // Lets the keyboard scroll the text without moving the cursor
+        this.editor.getScrollerElement().tabIndex = 0;
 
         // Set up change handler after editor is initialized
         this.editor.on('change', () => {

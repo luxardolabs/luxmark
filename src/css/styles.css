@@ -11,10 +11,11 @@
     --bg-secondary: #f7f9fc;
     --bg-header: #121633;
     --text-primary: #2c3e50;
-    --text-secondary: #6c757d;
+    --text-secondary: #5a636b;
     --border-color: #e3e7f1;
     --accent-color: #4f46e5;
     --accent-hover: #4338ca;
+    --link-color: #4f46e5;
     --code-bg: #f5f7fa;
     --success-color: #10b981;
     --error-color: #ef4444;
@@ -41,7 +42,24 @@ body {
         --code-bg: #1a1f3a;
         --accent-color: #6366f1;
         --accent-hover: #818cf8;
+        --link-color: #818cf8;
     }
+
+    /* highlight.js's stylesheet is for a light page. The pane, not every .hljs: a PDF page stays light. */
+    body.dark-theme .preview-pane .hljs,
+    body.dark-theme .preview-pane .hljs-subst,
+    body.dark-theme .preview-pane .hljs-emphasis,
+    body.dark-theme .preview-pane .hljs-strong { color: #e2e8f0; }
+    body.dark-theme .preview-pane :is(.hljs-comment, .hljs-code, .hljs-formula) { color: #a3adba; }
+    body.dark-theme .preview-pane :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-template-tag, .hljs-template-variable, .hljs-variable.language_) { color: #ff7b72; }
+    body.dark-theme .preview-pane .hljs-title { color: #d2a8ff; }
+    body.dark-theme .preview-pane :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-variable, .hljs-section) { color: #79c0ff; }
+    body.dark-theme .preview-pane :is(.hljs-string, .hljs-regexp) { color: #a5d6ff; }
+    body.dark-theme .preview-pane :is(.hljs-built_in, .hljs-symbol) { color: #ffa657; }
+    body.dark-theme .preview-pane :is(.hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag) { color: #7ee787; }
+    body.dark-theme .preview-pane .hljs-bullet { color: #f2cc60; }
+    body.dark-theme .preview-pane .hljs-addition { color: #aff5b4; background-color: #033a16; }
+    body.dark-theme .preview-pane .hljs-deletion { color: #ffdcd7; background-color: #67060c; }
 }
 
 /* Layout */
@@ -172,6 +190,30 @@ button svg {
     background: var(--bg-secondary);
     border-right: 1px solid var(--border-color);
 }
+
+.CodeMirror-linenumber {
+    color: var(--text-secondary);
+}
+
+.CodeMirror-scroll:focus-visible,
+.preview-pane:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -2px;
+}
+
+/* The editor themes' colors that are too faint to read on their backgrounds */
+.cm-s-default .cm-quote { color: #007000; }
+.cm-s-default .cm-hr { color: #5a636b; }
+.cm-s-monokai span.cm-comment { color: #b3ad93; }
+.cm-s-monokai span.cm-keyword,
+.cm-s-monokai span.cm-tag { color: #ff6b9d; }
+.cm-s-monokai span.cm-header,
+.cm-s-monokai span.cm-link { color: #c4a5ff; }
+
+/* The same for code in the preview, whose background is a light gray, not white */
+:is(.markdown-body, .pdf-page) :is(.hljs-comment, .hljs-code, .hljs-formula) { color: #5a636b; }
+:is(.markdown-body, .pdf-page) :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-template-tag, .hljs-template-variable, .hljs-variable.language_) { color: #c0303f; }
+:is(.markdown-body, .pdf-page) :is(.hljs-built_in, .hljs-symbol) { color: #a84400; }
 
 /* Resizer */
 .resizer {
@@ -310,12 +352,7 @@ button svg {
 }
 
 .markdown-body a {
-    color: var(--accent-color);
-    text-decoration: none;
-}
-
-.markdown-body a:hover {
-    text-decoration: underline;
+    color: var(--link-color);
 }
 
 .markdown-body img {
@@ -428,7 +465,7 @@ button svg {
 }
 
 .status-bar .status-about:hover {
-    color: var(--accent-color);
+    color: var(--link-color);
     text-decoration: underline;
     transform: none;
 }
@@ -527,7 +564,7 @@ button svg {
 }
 
 .about-content a {
-    color: var(--accent-color);
+    color: var(--link-color);
 }
 
 .about-close {

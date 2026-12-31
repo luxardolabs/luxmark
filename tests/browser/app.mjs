@@ -273,6 +273,40 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       assert.deepEqual(printed, [false, true]);
     }, { init: () => { let now = 0; performance.now = () => { now += 200; return now; }; } });
 
+    scenario('every control has a name, and the keyboard can scroll what scrolls', async ({ tab }) => {
+      const { page, type } = await tab();
+      await type('- [x] done $x^2$\n- [ ] open\n  - [ ] nested\n- [ ]\n\n1. [ ] loose\n\n   more\n\n```js\nconst a = 1;\n```\n\n$$x$$');
+      await page.waitForSelector('#preview .hljs-keyword');
+      const names = await page.evaluate(() => [...document.querySelectorAll('#preview input')].map((box) => box.getAttribute('aria-label')));
+      assert.deepEqual(names, ['done $x^2$', 'open', 'nested', 'loose']);
+      for (const control of ['.CodeMirror textarea', '#width-selector', '#font-selector', '#btn-toggle-theme', '.preview-pane']) {
+        assert.ok(await page.getAttribute(control, 'aria-label'), `${control} has no name`);
+      }
+      for (const area of ['.CodeMirror-scroll', '.preview-pane', '#preview pre code', '#preview .katex-display']) {
+        assert.equal(await page.evaluate((s) => document.querySelector(s).tabIndex, area), 0, `the keyboard cannot reach ${area}`);
+      }
+    });
+
+    scenario('code in the preview is readable in both themes', async ({ tab }) => {
+      const { page, type } = await tab();
+      await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```');
+      await page.waitForSelector('#preview .hljs-built_in');
+      const faint = () => page.evaluate(() => {
+        const light = (color) => {
+          const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const back = light(getComputedStyle(document.querySelector('#preview pre')).backgroundColor);
+        return [...document.querySelectorAll('#preview pre code, #preview pre span')].map((e) => {
+          const [low, high] = [back, light(getComputedStyle(e).color)].sort((a, b) => a - b);
+          return `${e.className} ${((high + 0.05) / (low + 0.05)).toFixed(2)}`;
+        }).filter((e) => Number(e.split(' ').pop()) < 4.5);
+      });
+      assert.deepEqual(await faint(), []);
+      await page.click('#btn-toggle-theme');
+      assert.deepEqual(await faint(), []);
+    });
+
     scenario('a PDF of a task list in the dark theme is small, and nothing is left in the page', async ({ csp, tab }) => {
       const { page, type, download } = await tab();
       await page.click('#btn-toggle-theme');

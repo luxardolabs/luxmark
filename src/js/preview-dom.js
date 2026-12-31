@@ -48,6 +48,20 @@ export function linkHeadings(root) {
     }
 }
 
+// Names each task's checkbox by its own line, and lets the keyboard scroll wide code and formulas
+export function makeAccessible(root) {
+    for (const box of root.querySelectorAll('li input[type="checkbox"]:not([aria-label])')) {
+        let label = '';
+        for (let node = box.nextSibling; node && !/^[UO]L$/.test(node.nodeName); node = node.nextSibling) {
+            label += node.nodeType === Node.ELEMENT_NODE
+                ? node.getAttribute('data-math') ?? withMathSource(node).textContent
+                : node.textContent;
+        }
+        box.setAttribute('aria-label', label.trim() || 'Task');
+    }
+    root.querySelectorAll('pre code, .katex-display').forEach((element) => { element.tabIndex = 0; });
+}
+
 // KaTeX draws each formula twice, as MathML and as positioned HTML, and its stylesheet hides one of
 // them. Outside the app there is no stylesheet, so an export carries one.
 export function mathAsMarkup(preview) {

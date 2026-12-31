@@ -85,11 +85,11 @@
                     Copy Clean
                 </button>
                 <div class="separator"></div>
-                <select id="width-selector" title="Preview width">
+                <select id="width-selector" title="Preview width" aria-label="Preview width">
                     <option value="1200px">Wide</option>
                     <option value="none">Full</option>
                 </select>
-                <select id="font-selector" title="Select preview font">
+                <select id="font-selector" title="Select preview font" aria-label="Preview font">
                     <option value="system-ui, -apple-system, sans-serif">System Sans</option>
                     <option value="'Poppins', sans-serif">Poppins</option>
                     <option value="Georgia, serif">Georgia</option>
@@ -127,7 +127,7 @@
                     TXT
                 </button>
                 <div class="separator"></div>
-                <button id="btn-toggle-theme" title="Toggle theme">
+                <button id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                         <circle cx="12" cy="12" r="5"/>
                         <path d="M12 1v6m0 6v6m-9-9h6m6 0h6m-11 5l4-4m4 0l4 4m-8-8l4 4m4-4l-4 4"/>
@@ -153,7 +153,7 @@
 
             <div class="resizer" id="resizer"></div>
 
-            <div class="preview-pane">
+            <div class="preview-pane" role="region" aria-label="Preview" tabindex="0">
                 <div id="preview" class="markdown-body"></div>
             </div>
         </main>
