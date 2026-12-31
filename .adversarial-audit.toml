@@ -31,7 +31,7 @@ hot_spots = [
   { path = "src/js/markdown-parser.js", why = "regex passes splice KaTeX output and saved code blocks into HTML through placeholder comments a document can also write" },
   { path = "src/js/storage.js", why = "the HTML export puts the file name into the page unescaped, and a failed save is only logged, so work can be lost silently" },
   { path = "src/js/file-open.js", why = "new, and the first path by which someone else's document arrives" },
-  { path = "docker/nginx.conf", why = "the CSP and the other headers live here; a missing file is answered 200 with index.html, so a missing script looks like a page" },
+  { path = "docker/nginx.conf", why = "the CSP, the other headers and the Host check live here; the container renders it at start from SERVER_NAMES" },
   { path = "src/index.html", why = "scripts and styles load from fixed URLs, so a proxy that caches them for long serves old code with a new page after a release" },
 ]
 out_of_scope = [
