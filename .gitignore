@@ -81,3 +81,6 @@ CLAUDE.local.md
 
 # Reproductions of an audit run: one machine's cache, deleted once its findings are fixed
 /.adversarial-audit/
+
+# The browser smoke's test-user passwords. Last on purpose: `!tests/**` above takes tests/ back in.
+**/tests/browser/.env

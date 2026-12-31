@@ -86,14 +86,16 @@ cd src && npx http-server
 ```bash
 # Run the newest release (no clone needed): :latest is the newest release published to GHCR.
 # To pin one, use a version from the Releases page instead, e.g. ghcr.io/luxardolabs/luxmark:2026.12.0
-docker run -d -p 8080:8080 --name luxmark ghcr.io/luxardolabs/luxmark:latest
+docker run -d -p 8080:8080 -e SERVER_NAMES=localhost --name luxmark ghcr.io/luxardolabs/luxmark:latest
 
 # Or build from source
 docker build -t luxmark .
-docker run -d -p 8080:8080 --name luxmark luxmark
+docker run -d -p 8080:8080 -e SERVER_NAMES=localhost --name luxmark luxmark
 
 # Access at http://localhost:8080
 ```
+
+`SERVER_NAMES` is required: it lists the hostnames you open the site under, separated by spaces (`-e SERVER_NAMES="localhost notes.example.com"`). Any other name, or a container started without it, gets `400 Invalid host header`.
 
 See [docs/DOCKER.md](docs/DOCKER.md) for full deployment guide including reverse proxy, multi-arch builds, and security details.
 

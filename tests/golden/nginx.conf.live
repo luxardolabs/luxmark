@@ -1,14 +1,9 @@
 server {
     listen 8080;
-    server_name localhost;
+    server_name ${SERVER_NAMES};
     root /usr/share/nginx/html;
     index index.html;
     absolute_redirect off;
-    client_body_temp_path /tmp/client_temp;
-    proxy_temp_path /tmp/proxy_temp;
-    fastcgi_temp_path /tmp/fastcgi_temp;
-    uwsgi_temp_path /tmp/uwsgi_temp;
-    scgi_temp_path /tmp/scgi_temp;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-XSS-Protection "1; mode=block" always;
@@ -29,8 +24,10 @@ server {
         charset utf-8;
     }
     location = /health {
-        access_log off;
-        try_files /index.html =503;
+        default_type application/json;
+        add_header_inherit merge;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        alias /usr/share/nginx/html/version.json;
     }
     location = /version.json {
         charset utf-8;
@@ -41,4 +38,21 @@ server {
     location / {
         try_files $uri $uri/ =404;
     }
+}
+server {
+    listen 8080 default_server;
+    server_name _;
+    default_type text/plain;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    location = /health {
+        access_log off;
+        if ($host != 127.0.0.1) { return 400 "Invalid host header"; }
+        if ($remote_addr != 127.0.0.1) { return 400 "Invalid host header"; }
+        return 200;
+    }
+    location / { return 400 "Invalid host header"; }
 }

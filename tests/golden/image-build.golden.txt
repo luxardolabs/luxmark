@@ -1,25 +1,6 @@
 # Multi-stage build for minimal final image
 FROM nginx:1.31-alpine AS production
 
-# Provenance build args — the fleet-canonical names (repo.dockerfile_provenance_args). An image
-# whose revision cannot be traced to a commit is unauditable after the fact.
-ARG BUILD_VERSION=unknown
-ARG BUILD_COMMIT=unknown
-ARG BUILD_TIMESTAMP=unknown
-
-# OCI standard labels (repo.oci_image_labels) — version/created/revision are what `docker inspect`
-# and every scanner read. The app.* labels stay as a convenience for anything already keyed on them.
-LABEL org.opencontainers.image.title="luxmark" \
-      org.opencontainers.image.description="Premium browser-based markdown editor with live preview" \
-      org.opencontainers.image.version="${BUILD_VERSION}" \
-      org.opencontainers.image.revision="${BUILD_COMMIT}" \
-      org.opencontainers.image.created="${BUILD_TIMESTAMP}" \
-      org.opencontainers.image.source="https://github.com/luxardolabs/luxmark" \
-      org.opencontainers.image.licenses="AGPL-3.0" \
-      maintainer="luxardolabs" \
-      app.name="luxmark" \
-      app.version="${BUILD_VERSION}"
-
 # Upgrade the base's OS packages: nginx:1.31-alpine lags Alpine's security fixes, and the release gate
 # (`luxaudit --image-archive`) refuses a candidate carrying a fixable HIGH/CRITICAL. The image block passes
 # today's UTC date as OS_UPGRADE_DATE, so this layer's cache key changes daily and the upgrade re-runs
@@ -32,7 +13,7 @@ RUN rm /etc/nginx/conf.d/default.conf
 
 # Copy nginx configurations
 COPY docker/nginx-main.conf /etc/nginx/nginx.conf
-COPY docker/nginx.conf /etc/nginx/conf.d/
+COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
 
 # Copy static files
 COPY src/index.html /usr/share/nginx/html/
@@ -51,6 +32,20 @@ RUN set -e; cd /usr/share/nginx/html; \
     if grep -nE "(href=\"css/|src=\"js/)[^\"?]*\"" index.html || grep -nE "(from|import) *\(?['\"]\./[^'\"?]*['\"]" js/*.js; then \
         echo "REFUSING: the URLs above carry no ?v= stamp"; exit 1; fi
 
+# The served files stay root-owned and world-readable, so code running as nginx cannot rewrite the
+# app; nginx owns only the paths it writes: cache, logs, pid, and conf.d, where the base image's entry
+# point writes the site config from the template.
+RUN mkdir -p /var/cache/nginx /var/log/nginx /var/run && \
+    chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/run /etc/nginx/conf.d && \
+    chmod -R a+rX,go-w /usr/share/nginx/html
+
+# Provenance build args — the fleet-canonical names (repo.dockerfile_provenance_args). An image
+# whose revision cannot be traced to a commit is unauditable after the fact. They come last: the commit
+# and the time change at every build, and each step below them runs again.
+ARG BUILD_VERSION=unknown
+ARG BUILD_COMMIT=unknown
+ARG BUILD_TIMESTAMP=unknown
+
 # version.json is JSON written by hand, so a build argument may hold no quote or backslash
 RUN case "${BUILD_VERSION}${BUILD_COMMIT}${BUILD_TIMESTAMP}" in *[!A-Za-z0-9._:+-]*) \
         echo "REFUSING: BUILD_VERSION, BUILD_COMMIT and BUILD_TIMESTAMP take letters, digits and . _ : + - only"; exit 1;; esac
@@ -68,11 +63,18 @@ ENV APP_VERSION=${BUILD_VERSION} \
     APP_COMMIT=${BUILD_COMMIT} \
     APP_BUILD_TIMESTAMP=${BUILD_TIMESTAMP}
 
-# The served files stay root-owned and world-readable, so code running as nginx cannot rewrite the
-# app; nginx owns only the paths it writes (cache, logs, pid).
-RUN mkdir -p /var/cache/nginx /var/log/nginx /var/run && \
-    chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/run && \
-    chmod -R a+rX,go-w /usr/share/nginx/html
+# OCI standard labels (repo.oci_image_labels) — version/created/revision are what `docker inspect`
+# and every scanner read. The app.* labels stay as a convenience for anything already keyed on them.
+LABEL org.opencontainers.image.title="luxmark" \
+      org.opencontainers.image.description="Premium browser-based markdown editor with live preview" \
+      org.opencontainers.image.version="${BUILD_VERSION}" \
+      org.opencontainers.image.revision="${BUILD_COMMIT}" \
+      org.opencontainers.image.created="${BUILD_TIMESTAMP}" \
+      org.opencontainers.image.source="https://github.com/luxardolabs/luxmark" \
+      org.opencontainers.image.licenses="AGPL-3.0" \
+      maintainer="luxardolabs" \
+      app.name="luxmark" \
+      app.version="${BUILD_VERSION}"
 
 # Run as non-root user
 USER nginx

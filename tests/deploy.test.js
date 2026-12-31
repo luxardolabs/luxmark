@@ -4,7 +4,7 @@
 // The node trusts only the jump host's key, so every remote step crosses two ssh hops, and each hop's
 // shell would re-parse a command line. So nothing but `sh -s` is on the ssh command line, and the work
 // is a script on stdin. prod-deploy refuses a version that is not on GHCR or was built from another
-// commit, sends compose.yml and .env.prod, and fails unless the live /version.json reports the version.
+// commit, sends compose.yml and .env.prod, and fails unless the live /health reports the version.
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const VERSION = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 
 // ssh: logs its argv, saves each stdin script, then RUNS it here: the sandbox node is PROD_DIR on this machine. docker: `manifest inspect` per PUBLISHED.
 // REVISION: the commit the published images were built from (default: HEAD).
-// curl: serves a version.json reporting LIVE, as the image build writes it.
+// curl: serves /health reporting LIVE, as the image build writes it.
 const FAKES = {
   ssh: `#!/bin/sh
 n=$(ls "$LOGDIR" | grep -c '^stdin') ; echo "ssh $*" >> "$LOGDIR/calls"
@@ -30,6 +30,7 @@ sh "$LOGDIR/stdin.$n"
 echo "docker $*" >> "$LOGDIR/calls"
 case "$1 $2" in "manifest inspect") [ "$PUBLISHED" = yes ] && { echo '{}'; exit 0; }; echo 'no such manifest' >&2; exit 1 ;; esac
 case "$*" in
+  *imagetools*Manifest.MediaType*image.revision*) r=\${REVISION:-$(git rev-parse HEAD)}; echo "+ + $r $r "; exit 0 ;;
   *imagetools*Manifest.MediaType*) echo 'application/vnd.oci.image.index.v1+json'; exit 0 ;;
   *imagetools*image.revision*) r=\${REVISION:-$(git rev-parse HEAD)}; echo "$r $r "; exit 0 ;;
 esac
@@ -141,8 +142,8 @@ test('prod-deploy sends .env.prod pinned to TAG=VERSION as the node .env, and re
   assert.equal(readFileSync(join(r.prodDir, '.env'), 'utf8'), `TAG=${VERSION}\nEDGE_NETWORK=edge-x\n`);
   assert.ok(r.calls.includes('docker compose -f compose.yml pull'), r.trace);
   assert.ok(r.calls.some((c) => /^docker compose -f compose\.yml up -d --wait --wait-timeout \d+$/.test(c)), r.trace);
-  assert.ok(r.calls.some((c) => c.startsWith('curl ') && c.endsWith(' https://luxmark.luxardolabs.com/version.json')), r.trace);
-  assert.match(r.out, /PASS  https:\/\/luxmark\.luxardolabs\.com\/version\.json serves version /);
+  assert.ok(r.calls.some((c) => c.startsWith('curl ') && c.endsWith(' https://luxmark.luxardolabs.com/health')), r.trace);
+  assert.match(r.out, /PASS  https:\/\/luxmark\.luxardolabs\.com\/health serves version /);
 });
 
 test('prod-deploy checks the public GHCR copy, the image prod pulls', () => {

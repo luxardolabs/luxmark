@@ -15,7 +15,7 @@ Or use Docker:
 
 ```bash
 docker build -t luxmark .
-docker run --rm -d -p 8080:8080 --name luxmark luxmark
+docker run --rm -d -p 8080:8080 -e SERVER_NAMES=localhost --name luxmark luxmark
 # Access at http://localhost:8080
 ```
 

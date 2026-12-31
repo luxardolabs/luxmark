@@ -51,8 +51,9 @@ test('compose.yml publishes no host port: every edge reaches the container over 
 // What the goldens hold, and why each line matters:
 // - nginx.conf: the six security headers at server level, inherited by every location (a location's
 //   own add_header drops them unless it also declares `add_header_inherit merge;`); `.md` typed
-//   through `types`/`default_type` (one Content-Type); `/health` reading index.html (`=503` when the
-//   app files are missing), unlogged; `/version.json` uncached.
+//   through `types`/`default_type` (one Content-Type); `/health` and `/version.json` serving the build's
+//   version uncached; and the default server that refuses every Host outside SERVER_NAMES, except the
+//   container's own healthcheck.
 // - nginx-main.conf: logs to /dev/stdout and /dev/stderr, where compose's capped json-file driver
 //   holds them (a file under /tmp sits in the tmpfs, inside the memory limit and outside the cap).
 // - compose.yml: the fleet nginx healthcheck on /health (repo.compose_healthcheck_canonical) and the
@@ -73,6 +74,35 @@ for (const [file, text] of [['docker/nginx.conf', nginxConf], ['docker/nginx-mai
 // the deployed stack beside its golden. compose.yml is the only one.
 const extraComposeFiles = (names) => names.filter((n) => /^(docker-)?compose\b.*\.ya?ml$/i.test(n) && n !== 'compose.yml');
 
+test('nginx refuses every Host the environment does not name', () => {
+  const servers = live(nginxConf).split(/^server \{$/m).slice(1);
+  assert.equal(servers.length, 2);
+  const [site, other] = servers;
+  // The names come from SERVER_NAMES alone: a name written here would be served on every install.
+  assert.deepEqual([...site.matchAll(/^\s*server_name (.*);$/gm)].map((m) => m[1]), ['${SERVER_NAMES}']);
+  assert.match(site, /^ {4}listen 8080;$/m);
+  assert.match(other, /^ {4}listen 8080 default_server;$/m);
+  assert.match(other, /^ {4}location \/ \{ return 400 "Invalid host header"; \}$/m);
+  assert.doesNotMatch(other, /root|alias|try_files|proxy_pass/, 'the refusing server serves a file');
+  assert.match(compose, /^\s+SERVER_NAMES: \$\{SERVER_NAMES:\?[^}]+\}$/m, 'compose starts without SERVER_NAMES');
+});
+
+test('the entry point can write the site config on a read-only filesystem', () => {
+  // Without a mode, docker's tmpfs there belongs to root, nginx renders no site and serves nothing.
+  assert.match(live(compose), /^ {6}- \/etc\/nginx\/conf\.d:mode=1777( |$)/m);
+  // Both servers need writable temp paths, or nginx does not start.
+  assert.match(live(nginxMain), /^ {4}client_body_temp_path \/tmp\/client_temp;$/m);
+});
+
+test('every way to run the image in the docs names the hosts it serves', () => {
+  for (const file of ['README.md', 'docs/DOCKER.md', 'CONTRIBUTING.md', 'Makefile']) {
+    const text = readFileSync(join(root, file), 'utf8').replace(/\\\n/g, ' ');
+    const runs = text.split('\n').filter((l) => /docker run\b.*-p \S*8080:8080/.test(l));
+    assert.ok(runs.length > 0, `${file} runs the image nowhere`);
+    assert.deepEqual(runs.filter((l) => !/-e SERVER_NAMES=\S/.test(l)), [], `${file} starts a container that refuses every request`);
+  }
+});
+
 test('nginx builds no redirect from the request Host header', () => {
   assert.match(live(nginxConf), /^ {4}absolute_redirect off;$/m);
 });
@@ -88,7 +118,7 @@ test('the golden comparison fails on every shape a reviewer could miss', () => {
   const same = (a, b) => live(a) === live(b);
   assert.equal(same(nginxConf, nginxConf), true);
   const breaks = {
-    'directive commented out': nginxConf.replace(/^(\s*)try_files \/index\.html =503;/m, '$1# try_files /index.html =503;'),
+    'directive commented out': nginxConf.replace(/^(\s*)absolute_redirect off;/m, '$1# absolute_redirect off;'),
     'directive added on the same line': nginxConf.replace('charset utf-8;\n    }', 'charset utf-8; add_header Cache-Control "no-cache";\n    }'),
     'quoted regex location added': nginxConf.replace('    location / {', '    location ~* "^/js/.+\\.[0-9a-f]{8}\\.js$" { add_header Cache-Control "immutable"; }\n    location / {'),
     'log file added in the site config': nginxConf.replace('    gzip on;', '    access_log /tmp/access.log;\n    gzip on;'),

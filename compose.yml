@@ -28,11 +28,15 @@ services:
     # the host's network reach it around the edge. To serve it on a host port, use `docker run -p`.
     expose:
       - "8080"
-    # Hardening: nothing in this image needs to write to its own filesystem.
+    # The names nginx answers to, separated by spaces; any other Host is refused.
+    environment:
+      SERVER_NAMES: ${SERVER_NAMES:?set SERVER_NAMES to the names the site is served under}
+    # Hardening: the image writes only to these; its entry point renders the site config into conf.d.
     read_only: true
     tmpfs:
       - /var/cache/nginx
       - /var/run
+      - /etc/nginx/conf.d:mode=1777   # without a mode, root owns it and nginx cannot write there
       - /tmp
     security_opt:
       - no-new-privileges:true

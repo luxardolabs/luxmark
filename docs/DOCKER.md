@@ -6,14 +6,18 @@ This guide covers building, running, and deploying LuxMark with Docker.
 
 ```bash
 # Run a published release on a host port
-docker run -d -p 8080:8080 --name luxmark ghcr.io/luxardolabs/luxmark:2026.12.0
+docker run -d -p 8080:8080 -e SERVER_NAMES=localhost --name luxmark ghcr.io/luxardolabs/luxmark:2026.12.0
 
 # Or build and run from source
 docker build -t luxmark .
-docker run -d -p 8080:8080 --name luxmark luxmark
+docker run -d -p 8080:8080 -e SERVER_NAMES=localhost --name luxmark luxmark
 ```
 
 Access LuxMark at `http://localhost:8080`
+
+### `SERVER_NAMES` is required
+
+`SERVER_NAMES` lists the hostnames or IP addresses people open the site under, separated by spaces, without scheme or port: `-e SERVER_NAMES="localhost notes.example.com"`. nginx answers a request for any other name with `400 Invalid host header`. A container started without `SERVER_NAMES` refuses every request, and one started with it empty or `*` does not start.
 
 compose.yml is the stack behind a reverse proxy: it publishes no host port, and the proxy reaches the container as `luxmark:8080` on a shared docker network (`EDGE_NETWORK`, default `luxardolabs`).
 
@@ -22,9 +26,9 @@ compose.yml is the stack behind a reverse proxy: it publishes no host port, and 
 ### Development
 
 ```bash
-cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.12.0
+cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.12.0, and SERVER_NAMES to your hostname
 docker network create luxardolabs 2>/dev/null || true   # the proxy's network; compose.yml joins it
-docker compose up -d     # needs TAG in .env (compose.yml uses ${TAG:?})
+docker compose up -d     # needs TAG and SERVER_NAMES in .env (compose.yml has no default for either)
 docker compose logs -f
 docker compose down
 ```
@@ -44,7 +48,7 @@ server {
 
     location / {
         proxy_pass http://luxmark:8080;   # nginx on the same docker network (EDGE_NETWORK); with `docker run -p`, 127.0.0.1:<port>
-        proxy_set_header Host $host;
+        proxy_set_header Host $host;      # the name in SERVER_NAMES; without this line nginx sends `luxmark`, which is refused
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -62,6 +66,8 @@ The scripts and stylesheets carry a `?v=` that changes with their content, so th
 services:
   luxmark:
     image: ghcr.io/luxardolabs/luxmark:2026.12.0
+    environment:
+      SERVER_NAMES: luxmark.yourdomain.com
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.luxmark.rule=Host(`luxmark.yourdomain.com`)"
@@ -92,9 +98,10 @@ The Docker image includes:
 
 - **Alpine Linux base** — minimal attack surface (~25MB total image)
 - **Non-root nginx user** — reduced privileges
+- **Host check** — only the names in `SERVER_NAMES` are served
 - **Security headers** — CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy
 
-compose.yml adds a read-only filesystem (with tmpfs for the cache directories), the no-new-privileges flag and CPU and memory limits. A plain `docker run` has none of them unless you pass `--read-only --tmpfs /tmp --tmpfs /var/cache/nginx --tmpfs /var/run --security-opt no-new-privileges`.
+compose.yml adds a read-only filesystem (with tmpfs for the cache directories), the no-new-privileges flag and CPU and memory limits. A plain `docker run` has none of them unless you pass `--read-only --tmpfs /tmp --tmpfs /var/cache/nginx --tmpfs /var/run --tmpfs /etc/nginx/conf.d:mode=1777 --security-opt no-new-privileges`.
 
 ## Customization
 
@@ -120,7 +127,7 @@ docker compose logs -f
 ### Debug Shell
 
 ```bash
-docker run -it --rm -p 8080:8080 luxmark sh
+docker run -it --rm -p 8080:8080 -e SERVER_NAMES=localhost luxmark sh
 ```
 
 ### Build Cache Issues
@@ -133,11 +140,12 @@ docker build --no-cache -t luxmark .
 ## Updating
 
 ```bash
-# Move to a new release: set TAG in .env, then pull and recreate
+# Move to a new release: set TAG in .env (and SERVER_NAMES, if it is not there yet), take the
+# release's compose.yml, then pull and recreate
 sed -i 's/^TAG=.*/TAG=2026.12.0/' .env
 docker compose pull
 docker compose up -d --wait
-docker exec luxmark-web wget -qO- http://127.0.0.1:8080/version.json   # should report the new version
+docker exec luxmark-web wget -qO- --header "Host: luxmark.yourdomain.com" http://127.0.0.1:8080/health   # should report the new version
 ```
 
 Maintainers release with `make release`, then `make release-public`, which publishes the version and `:latest` to GHCR and then the GitHub Release, so a Release never names a version you cannot pull. They then deploy the hosted site with `make prod-deploy` (see the Makefile's Production section). Every release is a new, newest CalVer version, so `:latest` moves with each one.

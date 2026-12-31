@@ -31,6 +31,8 @@ const GATE_LEGS = 'CHECK_LEGS := lint arch\n';
 // DIGEST_GHCR: what the digest read returns for a ghcr.io ref (default: DIGEST_OUT's answer)
 // DIGEST_LATEST: the same for ghcr.io :latest (default: DIGEST_GHCR's answer)
 // REVISION: the commit the published images were built from (default: HEAD)
+// ATTESTED: `attestation` makes the released index list a build attestation
+// IMAGE_NAMES: text the released image's config holds
 // PLATS: amd64only makes the candidate's arm64 image unpullable
 const FAKE_DOCKER = `#!/bin/sh
 echo "docker $*" >> "$DOCKER_LOG"
@@ -47,6 +49,8 @@ case "$1 $2" in
       *inspect*ghcr.io*:latest*Manifest.Digest.Encoded*) echo "\${DIGEST_LATEST:-\${DIGEST_GHCR:-\${DIGEST_OUT:-${HEX}}}}" ;;
       *inspect*ghcr.io*Manifest.Digest.Encoded*) echo "\${DIGEST_GHCR:-\${DIGEST_OUT:-${HEX}}}" ;;
       *inspect*Manifest.Digest.Encoded*) echo "\${DIGEST_OUT:-${HEX}}" ;;
+      *inspect*Manifest.MediaType*attestation*) echo "$ATTESTED" ;;
+      *inspect*Manifest.MediaType*image.revision*) r=\${REVISION:-$(git rev-parse HEAD)}; echo "+ + $r $r " ;;
       *inspect*Manifest.MediaType*) echo 'application/vnd.oci.image.index.v1+json' ;;
       *inspect*Platform.OS*) echo 'linux/amd64 linux/arm64 ' ;;
       *inspect*image.revision*) r=\${REVISION:-$(git rev-parse HEAD)}; echo "$r $r " ;;
@@ -54,7 +58,9 @@ case "$1 $2" in
   "buildx ls") exit 0 ;;
 esac
 if [ "$1" = pull ]; then case "$*" in *linux/arm64*) [ "$PLATS" = amd64only ] && { echo 'no matching manifest for linux/arm64' >&2; exit 1; } ;; esac; fi
-if [ "$1" = save ]; then while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tar > "$2"; shift; done; exit 0; fi
+if [ "$1" = save ]; then while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+  t=$(mktemp -d); echo '[{"Config":"config.json"}]' > "$t/manifest.json"; printf '{"config":{"Env":["FROM_URL=%s"]}}' "$IMAGE_NAMES" > "$t/config.json"
+  tar -cf "$out" -C "$t" manifest.json config.json; rm -r "$t"; exit 0; fi
 if [ "$1" = run ]; then case "$*" in *--image-archive*) [ "$SCAN" = fail ] && exit 1 ;; esac; fi
 # compose resolves the stack from the env file it is given (else .env): one service, its image and tag.
 if [ "$1" = compose ]; then
@@ -262,6 +268,16 @@ test('release-public rescans the released digest, then creates GHCR :VERSION and
   const ghCreate = r.calls.findIndex((c) => c.startsWith('gh release create'));
   assert.ok(ghCreate > r.calls.indexOf(promote[0]), `the GitHub Release follows the public copy\n${r.trace}`);
   assert.equal(r.notes, `# ${VERSION}\n`, `it publishes this version's notes\n${r.trace}`);
+});
+
+test('release-public publishes nothing that would name the private registry', () => {
+  for (const [env, why] of [[{ ATTESTED: 'attestation ' }, /carries a build attestation/], [{ IMAGE_NAMES: `https://${PRIVATE}` }, /names the private registry's host reg\.test/]]) {
+    const r = release({ ...PUBLIC_OK, env: { ...PUBLIC_OK.env, ...env } });
+    assert.notEqual(r.status, 0, r.out);
+    assert.match(r.out, why);
+    assert.deepEqual(promotions(r.calls), [], r.trace);
+    assert.ok(!r.calls.some((c) => c.startsWith('gh release create')), r.trace);
+  }
 });
 
 test('every gh release call names origin\'s GitHub repository', () => {
