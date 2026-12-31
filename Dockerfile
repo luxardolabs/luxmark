@@ -33,10 +33,11 @@ RUN set -e; cd /usr/share/nginx/html; \
         echo "REFUSING: the URLs above carry no ?v= stamp"; exit 1; fi
 
 # The served files stay root-owned and world-readable, so code running as nginx cannot rewrite the
-# app; nginx owns only the paths it writes: cache, logs, pid, and conf.d, where the base image's entry
-# point writes the site config from the template.
+# app; nginx owns only the paths it writes: cache, logs and pid. conf.d is open to any user, because the base
+# image's entry point writes the site config there from the template, also under `docker run --user`.
 RUN mkdir -p /var/cache/nginx /var/log/nginx /var/run && \
-    chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/run /etc/nginx/conf.d && \
+    chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/run && \
+    chmod 1777 /etc/nginx/conf.d && \
     chmod -R a+rX,go-w /usr/share/nginx/html
 
 # Provenance build args — the fleet-canonical names (repo.dockerfile_provenance_args). An image

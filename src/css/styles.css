@@ -616,6 +616,10 @@ button svg {
         contain: none;
     }
 
+    :focus-visible {
+        outline: none !important; /* where the keyboard is means nothing on paper */
+    }
+
     #preview {
         max-width: none !important; /* the width selector sets it inline */
         padding: 0;

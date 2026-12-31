@@ -48,17 +48,34 @@ export function linkHeadings(root) {
     }
 }
 
-// Names each task's checkbox by its own line, and lets the keyboard scroll wide code and formulas
-export function makeAccessible(root) {
-    for (const box of root.querySelectorAll('li input[type="checkbox"]:not([aria-label])')) {
-        let label = '';
-        for (let node = box.nextSibling; node && !/^[UO]L$/.test(node.nodeName); node = node.nextSibling) {
-            label += node.nodeType === Node.ELEMENT_NODE
-                ? node.getAttribute('data-math') ?? withMathSource(node).textContent
-                : node.textContent;
+// A task's own text: what follows its checkbox, up to a nested list, another item or checkbox, or the
+// next block. It reads a bounded number of nodes, so a document full of checkboxes costs no more than its length.
+function taskName(box) {
+    const walker = document.createTreeWalker(box.closest('li'), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    walker.currentNode = box;
+    let name = '';
+    for (let read = 0; read < 200 && name.length < 200; read++) {
+        const node = walker.nextNode();
+        if (!node || /^(?:[UO]L|LI|INPUT|PRE)$/.test(node.nodeName)) break;
+        if (node.nodeType === Node.TEXT_NODE) {
+            name += node.data.slice(0, 200);
+        } else if (node.hasAttribute('data-math')) {
+            name += node.getAttribute('data-math').slice(0, 200);
+            while (walker.lastChild()); // past the formula KaTeX drew
+        } else if (node.nodeName === 'IMG') {
+            name += node.alt.slice(0, 200);
+        } else if (node.nodeName === 'BR') {
+            name += ' ';
+        } else if (name.trim() && /^(?:P|DIV|BLOCKQUOTE|H[1-6]|TABLE)$/.test(node.nodeName)) {
+            break; // a second paragraph is about the task, not its name
         }
-        box.setAttribute('aria-label', label.trim() || 'Task');
     }
+    return name.replace(/\s+/g, ' ').trim().slice(0, 200) || 'Task';
+}
+
+// Names each task's checkbox, and lets the keyboard scroll wide code and formulas
+export function makeAccessible(root) {
+    root.querySelectorAll('li input[type="checkbox"]:not([aria-label])').forEach((box) => { box.setAttribute('aria-label', taskName(box)); });
     root.querySelectorAll('pre code, .katex-display').forEach((element) => { element.tabIndex = 0; });
 }
 

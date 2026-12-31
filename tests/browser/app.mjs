@@ -287,6 +287,38 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       }
     });
 
+    scenario('a task is named by its own words, and by no other task or code', async ({ tab }) => {
+      const { page, type } = await tab();
+      const cases = [
+        ['- [ ] first line\n  second line', ['first line second line']],
+        ['- [ ] run this\n  ```\n  rm -rf build\n  ```', ['run this']],
+        ['- [ ] ![the logo](data:,)', ['the logo']],
+        ['- [ ] parent\n  > - [ ] child', ['parent', 'child']],
+      ];
+      for (const [text, names] of cases) {
+        await type(text);
+        await until(async () => JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#preview input')].map((b) => b.getAttribute('aria-label')))) === JSON.stringify(names), `${JSON.stringify(text)} is named ${names}`);
+      }
+    });
+
+    scenario('a list item full of checkboxes does not hold up the page', async ({ tab }) => {
+      const { page, type } = await tab();
+      for (const [open, unit] of [['<ul><li>', '<input type="checkbox">t '], ['<ul><li>', '<input type="checkbox"><b>t</b> '], [`<ul><li>${'<b><input type="checkbox">'.repeat(400)}`, 'word ']]) {
+        await type(open + unit.repeat(5000));
+        await until(() => page.evaluate(() => document.querySelectorAll('#preview input').length >= 400), 'the checkboxes render');
+        const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#preview input')].map((b) => b.getAttribute('aria-label').length)));
+        assert.ok(longest <= 200, `a label holds ${longest} characters`);
+      }
+    });
+
+    scenario('a printed document has no focus ring', async ({ tab }) => {
+      const { page } = await tab();
+      await page.locator('.preview-pane').click();
+      await page.keyboard.press('ArrowDown');
+      await page.emulateMedia({ media: 'print' });
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.preview-pane')).outlineStyle), 'none');
+    });
+
     scenario('code in the preview is readable in both themes', async ({ tab }) => {
       const { page, type } = await tab();
       await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```');

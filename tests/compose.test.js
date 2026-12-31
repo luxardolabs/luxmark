@@ -91,6 +91,8 @@ test('the entry point can write the site config on a read-only filesystem', () =
   // Without a mode, docker's tmpfs there belongs to root, nginx renders no site and serves nothing.
   assert.match(live(compose), /^ {6}- \/etc\/nginx\/conf\.d:mode=1777( |$)/m);
   // Both servers need writable temp paths, or nginx does not start.
+  assert.match(live(nginxMain), /^ {4}server_names_hash_bucket_size 512;$/m, 'nginx does not start on a long hostname');
+  assert.match(readFileSync(join(root, 'Dockerfile'), 'utf8'), /chmod 1777 \/etc\/nginx\/conf\.d/, 'another --user serves nothing');
   assert.match(live(nginxMain), /^ {4}client_body_temp_path \/tmp\/client_temp;$/m);
 });
 

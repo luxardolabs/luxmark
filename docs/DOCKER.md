@@ -17,7 +17,7 @@ Access LuxMark at `http://localhost:8080`
 
 ### `SERVER_NAMES` is required
 
-`SERVER_NAMES` lists the hostnames or IP addresses people open the site under, separated by spaces, without scheme or port: `-e SERVER_NAMES="localhost notes.example.com"`. nginx answers a request for any other name with `400 Invalid host header`. A container started without `SERVER_NAMES` refuses every request, and one started with it empty or `*` does not start.
+`SERVER_NAMES` lists the hostnames or IP addresses people open the site under, separated by spaces, without scheme or port (an IPv6 address in brackets, `[::1]`): `-e SERVER_NAMES="localhost notes.example.com"`. nginx answers a request for any other name with `400 Invalid host header`. A container started without `SERVER_NAMES` refuses every request, and one started with it empty or `*` does not start.
 
 compose.yml is the stack behind a reverse proxy: it publishes no host port, and the proxy reaches the container as `luxmark:8080` on a shared docker network (`EDGE_NETWORK`, default `luxardolabs`).
 
@@ -127,6 +127,9 @@ docker compose logs -f
 ### Debug Shell
 
 ```bash
+docker exec -it luxmark sh      # in the running container (`luxmark-web` under compose)
+
+# In a container of its own; then start nginx in it with: /docker-entrypoint.sh nginx -g 'daemon off;'
 docker run -it --rm -p 8080:8080 -e SERVER_NAMES=localhost luxmark sh
 ```
 
