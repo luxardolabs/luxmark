@@ -16,6 +16,8 @@
     --accent-color: #4f46e5;
     --accent-hover: #4338ca;
     --link-color: #4f46e5;
+    --success-text: #047857;
+    --error-text: #b91c1c;
     --code-bg: #f5f7fa;
     --success-color: #10b981;
     --error-color: #ef4444;
@@ -43,6 +45,8 @@ body {
         --accent-color: #6366f1;
         --accent-hover: #818cf8;
         --link-color: #818cf8;
+        --success-text: #34d399;
+        --error-text: #fca5a5;
     }
 
     /* highlight.js's stylesheet is for a light page. The pane, not every .hljs: a PDF page stays light. */
@@ -214,6 +218,7 @@ button svg {
 :is(.markdown-body, .pdf-page) :is(.hljs-comment, .hljs-code, .hljs-formula) { color: #5a636b; }
 :is(.markdown-body, .pdf-page) :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-template-tag, .hljs-template-variable, .hljs-variable.language_) { color: #c0303f; }
 :is(.markdown-body, .pdf-page) :is(.hljs-built_in, .hljs-symbol) { color: #a84400; }
+:is(.markdown-body, .pdf-page) :is(.hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag, .hljs-addition) { color: #1a6b2e; }
 
 /* Resizer */
 .resizer {
@@ -381,7 +386,7 @@ button svg {
 
 .markdown-body ins {
     text-decoration: underline;
-    color: var(--success-color);
+    color: var(--success-text);
 }
 
 .markdown-body sub, .markdown-body sup {
@@ -426,8 +431,12 @@ button svg {
     padding: 0.5em 0;
 }
 
+.markdown-body .katex-error {
+    color: var(--error-text) !important; /* KaTeX writes its own color inline */
+}
+
 .markdown-body .math-error {
-    color: var(--error-color);
+    color: var(--error-text);
     background: rgba(231, 76, 60, 0.1);
     padding: 0.5em;
     border-radius: 4px;
@@ -475,7 +484,7 @@ button svg {
     position: fixed;
     top: 20px;
     right: 20px;
-    background: var(--success-color);
+    background: #047857;
     color: white;
     padding: 1rem 1.5rem;
     border-radius: 8px;
@@ -491,7 +500,7 @@ button svg {
 }
 
 .notification.error {
-    background: var(--error-color);
+    background: #b91c1c;
 }
 
 /* Drop Zone */
@@ -663,7 +672,7 @@ button svg {
 
 /* Messages that stay until they are dealt with */
 .save-state {
-    color: var(--error-color);
+    color: var(--error-text);
     font-weight: 600;
 }
 

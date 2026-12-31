@@ -48,34 +48,40 @@ export function linkHeadings(root) {
     }
 }
 
-// A task's own text: what follows its checkbox, up to a nested list, another item or checkbox, or the
-// next block. It reads a bounded number of nodes, so a document full of checkboxes costs no more than its length.
+// A task's own words: what follows its checkbox, up to anything that is not running text. It reads a
+// bounded number of nodes, so a document full of tasks costs no more than its length.
+const RUNNING_TEXT = /^(?:A|ABBR|B|BDI|BDO|BR|CITE|CODE|DEL|DFN|EM|FONT|I|IMG|INS|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRIKE|STRONG|SUB|SUP|TIME|TT|U|VAR|WBR)$/;
+
 function taskName(box) {
     const walker = document.createTreeWalker(box.closest('li'), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     walker.currentNode = box;
     let name = '';
     for (let read = 0; read < 200 && name.length < 200; read++) {
         const node = walker.nextNode();
-        if (!node || /^(?:[UO]L|LI|INPUT|PRE)$/.test(node.nodeName)) break;
+        if (!node) break;
         if (node.nodeType === Node.TEXT_NODE) {
             name += node.data.slice(0, 200);
-        } else if (node.hasAttribute('data-math')) {
-            name += node.getAttribute('data-math').slice(0, 200);
-            while (walker.lastChild()); // past the formula KaTeX drew
+        } else if (!RUNNING_TEXT.test(node.nodeName)) {
+            break;
+        } else if (node.hasAttribute('data-math') || node.hasAttribute('data-footnote-ref')) {
+            name += (node.getAttribute('data-math') ?? '').slice(0, 200);
+            while (walker.lastChild()); // past what is drawn for it
         } else if (node.nodeName === 'IMG') {
             name += node.alt.slice(0, 200);
         } else if (node.nodeName === 'BR') {
             name += ' ';
-        } else if (name.trim() && /^(?:P|DIV|BLOCKQUOTE|H[1-6]|TABLE)$/.test(node.nodeName)) {
-            break; // a second paragraph is about the task, not its name
         }
     }
     return name.replace(/\s+/g, ' ').trim().slice(0, 200) || 'Task';
 }
 
-// Names each task's checkbox, and lets the keyboard scroll wide code and formulas
+// Names each task's checkbox, and lets the keyboard scroll wide code and formulas. A task's checkbox comes
+// first in its item; any other one, or one its author named, is left as written.
 export function makeAccessible(root) {
-    root.querySelectorAll('li input[type="checkbox"]:not([aria-label])').forEach((box) => { box.setAttribute('aria-label', taskName(box)); });
+    const tasks = ':is(li, li > p:first-child) > input[type="checkbox"]:first-child:not([aria-label], [aria-labelledby], [title])';
+    for (const box of root.querySelectorAll(tasks)) {
+        if (!box.previousSibling?.textContent.trim() && !box.labels.length) box.setAttribute('aria-label', taskName(box));
+    }
     root.querySelectorAll('pre code, .katex-display').forEach((element) => { element.tabIndex = 0; });
 }
 

@@ -25,6 +25,8 @@ compose.yml is the stack behind a reverse proxy: it publishes no host port, and 
 
 ### Development
 
+Use the compose.yml of the release you run (`git checkout v2026.12.0`): the image and the file belong together, and the one on `main` may already be ahead.
+
 ```bash
 cp .env.example .env     # set TAG to the release you want, e.g. TAG=2026.12.0, and SERVER_NAMES to your hostname
 docker network create luxardolabs 2>/dev/null || true   # the proxy's network; compose.yml joins it

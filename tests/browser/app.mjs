@@ -294,6 +294,10 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
         ['- [ ] run this\n  ```\n  rm -rf build\n  ```', ['run this']],
         ['- [ ] ![the logo](data:,)', ['the logo']],
         ['- [ ] parent\n  > - [ ] child', ['parent', 'child']],
+        ['- [ ] Fix the bug <details><summary>Notes</summary>long</details>', ['Fix the bug']],
+        ['- [ ] Ship it[^1] now\n\n[^1]: note', ['Ship it now']],
+        ['<ul><li><label>Buy milk <input type="checkbox"></label></li><li><input type="checkbox" title="Call"> x</li></ul>', [null, null]],
+        ['<ul><li>Yes <input type="checkbox"> No <input type="checkbox"></li></ul>', [null, null]],
       ];
       for (const [text, names] of cases) {
         await type(text);
@@ -306,7 +310,7 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       for (const [open, unit] of [['<ul><li>', '<input type="checkbox">t '], ['<ul><li>', '<input type="checkbox"><b>t</b> '], [`<ul><li>${'<b><input type="checkbox">'.repeat(400)}`, 'word ']]) {
         await type(open + unit.repeat(5000));
         await until(() => page.evaluate(() => document.querySelectorAll('#preview input').length >= 400), 'the checkboxes render');
-        const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#preview input')].map((b) => b.getAttribute('aria-label').length)));
+        const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#preview input')].map((b) => (b.getAttribute('aria-label') ?? '').length)));
         assert.ok(longest <= 200, `a label holds ${longest} characters`);
       }
     });
@@ -319,17 +323,18 @@ for (const name of ['chromium', 'firefox', 'webkit']) {
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.preview-pane')).outlineStyle), 'none');
     });
 
-    scenario('code in the preview is readable in both themes', async ({ tab }) => {
+    scenario('code and marked text in the preview are readable in both themes', async ({ tab }) => {
       const { page, type } = await tab();
-      await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```');
-      await page.waitForSelector('#preview .hljs-built_in');
+      await type('```js\n// note\nconst a = f("text", 42);\n```\n\n```python\nfor i in range(3): print(i)\n```\n\n```html\n<b class="x">t</b>\n```\n\n```diff\n+ in\n- out\n```\n\n<ins>new</ins> $\\frac{$');
+      await page.waitForSelector('#preview .hljs-addition');
       const faint = () => page.evaluate(() => {
         const light = (color) => {
           const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4));
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
-        const back = light(getComputedStyle(document.querySelector('#preview pre')).backgroundColor);
-        return [...document.querySelectorAll('#preview pre code, #preview pre span')].map((e) => {
+        const backOf = (e) => { const own = getComputedStyle(e).backgroundColor; return own === 'rgba(0, 0, 0, 0)' ? backOf(e.parentElement) : own; };
+        return [...document.querySelectorAll('#preview pre code, #preview pre span, #preview ins, #preview .katex-error')].map((e) => {
+          const back = light(backOf(e));
           const [low, high] = [back, light(getComputedStyle(e).color)].sort((a, b) => a - b);
           return `${e.className} ${((high + 0.05) / (low + 0.05)).toFixed(2)}`;
         }).filter((e) => Number(e.split(' ').pop()) < 4.5);
